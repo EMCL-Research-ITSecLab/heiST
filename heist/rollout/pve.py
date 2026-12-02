@@ -149,13 +149,16 @@ class PVE:
             result[str(identifier)]=identity(self.template_configuration(vm))
         return result
 
-    def assert_idle(self, *, allow_ready):
+    def assert_idle(self, *, allow_ready, keep_instances=False):
         with closing(self.database.connect()) as connection:
             with connection.cursor() as cursor:
-                cursor.execute('SELECT count(*) FROM users WHERE running_challenge IS NOT NULL')
-                if cursor.fetchone()[0]:raise RuntimeError('Students still have active challenges; drain them before maintenance')
-                if allow_ready:cursor.execute("SELECT count(*) FROM challenges WHERE lifecycle_state<>'READY'")
-                else:cursor.execute('SELECT count(*) FROM challenges')
+                if keep_instances:
+                    cursor.execute("SELECT count(*) FROM challenges WHERE lifecycle_state NOT IN ('READY','ACTIVE')")
+                else:
+                    cursor.execute('SELECT count(*) FROM users WHERE running_challenge IS NOT NULL')
+                    if cursor.fetchone()[0]:raise RuntimeError('Students still have active challenges; drain them before maintenance')
+                    if allow_ready:cursor.execute("SELECT count(*) FROM challenges WHERE lifecycle_state<>'READY'")
+                    else:cursor.execute('SELECT count(*) FROM challenges')
                 if cursor.fetchone()[0]:raise RuntimeError('Challenge provisioning/teardown must finish before rollout')
                 cursor.execute("SELECT to_regclass('public.administrator_requests') IS NOT NULL")
                 if cursor.fetchone()==(True,):
@@ -178,9 +181,14 @@ class PVE:
                     result[table]=sink.digest.hexdigest()
         return result
 
-    def preflight(self, plan):
+    def preflight(self, plan, *, application=False):
         acceptance=None
-        if plan.schema == 3:
+        if application:
+            if plan.schema != 3 or plan.rollback or not self.browser_runtime_active():
+                raise RuntimeError('Application upgrades require an installed Flask browser runtime and a protocol 3 release')
+            if self.command(['systemctl','show','--property=SubState','--value','cleanup.service']).decode().strip() not in ('exited', 'dead', 'failed'):
+                raise RuntimeError('Wait for startup cleanup to finish before upgrading')
+        elif plan.schema == 3:
             from .admission import require
             acceptance=require(self.config,plan)
         if os.geteuid()!=0 or not Path('/etc/pve/local').is_dir():
@@ -191,7 +199,7 @@ class PVE:
             raise RuntimeError('Release protocol v1 supports Proxmox VE 9 only')
         if str(self.installation.resolve())!=plan.installation or revision(self.installation,'HEAD')!=plan.source:
             raise RuntimeError('Installed source changed after planning')
-        if plan.schema==3 and not plan.rollback:
+        if not application and plan.schema==3 and not plan.rollback:
             from .vpn import inspect
             inspect()
             self.legacy_browser_role()
@@ -234,16 +242,17 @@ class PVE:
                 raise RuntimeError('Target source collides with an untracked local file: ' + name)
         capacity=0
         for vm in self.config.vms:
-            config=self.configuration_with_capacity(vm)
+            config=self.configuration(vm) if application else self.configuration_with_capacity(vm)
             if config.get('name')!=vm.name or config.get('template')=='1':raise RuntimeError('VM identity differs: '+vm.role)
-            if any(key.startswith(('hostpci','virtiofs','usb')) or key=='args' for key in config):
-                raise RuntimeError('Checkpoint cannot cover passthrough/external state: '+vm.role)
-            for key,value in config.items():
-                if re.fullmatch(r'(?:sata|scsi|virtio|ide)\d+',key) and 'media=cdrom' not in value and 'cloudinit' not in value:
-                    if 'backup=0' in value or 'shared=1' in value:raise RuntimeError('Every infrastructure data disk must be backed up exclusively')
-                    match=re.search(r'(?:^|,)size=(\d+(?:\.\d+)?)([KMGT])(?:,|$)',value)
-                    if not match:raise RuntimeError('Cannot determine checkpoint disk capacity')
-                    capacity+=int(float(match[1])*1024**('KMGT'.index(match[2])+1))
+            if not application:
+                if any(key.startswith(('hostpci','virtiofs','usb')) or key=='args' for key in config):
+                    raise RuntimeError('Checkpoint cannot cover passthrough/external state: '+vm.role)
+                for key,value in config.items():
+                    if re.fullmatch(r'(?:sata|scsi|virtio|ide)\d+',key) and 'media=cdrom' not in value and 'cloudinit' not in value:
+                        if 'backup=0' in value or 'shared=1' in value:raise RuntimeError('Every infrastructure data disk must be backed up exclusively')
+                        match=re.search(r'(?:^|,)size=(\d+(?:\.\d+)?)([KMGT])(?:,|$)',value)
+                        if not match:raise RuntimeError('Cannot determine checkpoint disk capacity')
+                        capacity+=int(float(match[1])*1024**('KMGT'.index(match[2])+1))
             if not self.is_running(vm):raise RuntimeError('All infrastructure VMs must be running for baseline verification')
             actual=vm.ssh.run((['sudo','-n'] if vm.user!='root' else [])+['cat','/sys/class/dmi/id/product_uuid']).stdout.decode().strip().lower()
             declared=re.search(r'(?:^|,)uuid=([^,]+)',config.get('smbios1',''))
@@ -252,6 +261,37 @@ class PVE:
             if acceptance and str(uuid.UUID(actual))!=acceptance['vm_uuids'][vm.role]:
                 raise RuntimeError('Infrastructure VM differs from the accepted production clone')
         backup=Path(self.config.backup_directory)
+        if application:
+            if not backup.is_dir() or backup.is_symlink():
+                raise RuntimeError('Provide an existing directory for the PostgreSQL backup')
+        else:
+            self._check_vm_backup_capacity(backup, capacity)
+        if self.marker.exists():raise RuntimeError('An existing maintenance transaction must be resumed first')
+        browser=self.browser_runtime_active()
+        commands='iptables ip6tables iptables-restore ip6tables-restore apache2ctl python3'
+        if not browser:commands+=' composer'
+        self.config.vm('web').ssh.run(['sh','-c','command -v '+commands+' >/dev/null'])
+        if browser:
+            from .browser_deployment import verify_guest
+            verify_guest(self,self.browser_source(plan.source))
+        else:
+            before = {name: hashlib.sha256(blob(self.installation, plan.source, 'webserver/html/' + name)).hexdigest()
+                      for name in plan.web_before if name != 'composer.lock'}
+            if getattr(self.config,'reviewed_source_commit',None)==plan.source:
+                from .source_overrides import web_before
+                before=web_before(before,getattr(self.config,'reviewed_web_files',{}))
+            self.remote(self.config.vm('web'), web.VALIDATE,
+                        {'root': self.config.web_root, 'before': before, 'after': {name: None for name in plan.web_after if name != 'composer.lock'}})
+        if application:
+            from .migrations import verify_applied
+            verify_applied(self.database, plan)
+            self.assert_idle(allow_ready=True, keep_instances=True)
+        else:
+            self.request('GET', '/nodes/' + self.node + '/qemu', None)
+            self.assert_idle(allow_ready=True)
+        self._health(legacy=True,local_web=False)
+
+    def _check_vm_backup_capacity(self, backup, capacity):
         if not backup.is_dir() or backup.stat().st_dev==self.installation.stat().st_dev:
             raise RuntimeError('Provide a mounted backup filesystem separate from installation source')
         templates=self.template_catalogue()
@@ -278,26 +318,6 @@ class PVE:
         capacity+=sum(item['bytes'] for item in inventory(self.environment.get('HEIST_ARTIFACT_LIBRARY','/var/lib/vz/import')).values())
         if shutil.disk_usage(backup).free<capacity+16*1024**3:
             raise RuntimeError('Backup volume needs all infrastructure virtual capacities plus 16 GiB free')
-        if self.marker.exists():raise RuntimeError('An existing maintenance transaction must be resumed first')
-        browser=self.browser_runtime_active()
-        commands='iptables ip6tables iptables-restore ip6tables-restore apache2ctl python3'
-        if not browser:commands+=' composer'
-        self.config.vm('web').ssh.run(['sh','-c','command -v '+commands+' >/dev/null'])
-        if browser:
-            from .browser_deployment import verify_guest
-            verify_guest(self,self.browser_source(plan.source))
-        else:
-            before = {name: hashlib.sha256(blob(self.installation, plan.source, 'webserver/html/' + name)).hexdigest()
-                      for name in plan.web_before if name != 'composer.lock'}
-            if getattr(self.config,'reviewed_source_commit',None)==plan.source:
-                from .source_overrides import web_before
-                before=web_before(before,getattr(self.config,'reviewed_web_files',{}))
-            self.remote(self.config.vm('web'), web.VALIDATE,
-                        {'root': self.config.web_root, 'before': before, 'after': {name: None for name in plan.web_after if name != 'composer.lock'}})
-        # Prove the asynchronous API transport before entering maintenance.
-        self.request('GET', '/nodes/' + self.node + '/qemu', None)
-        self.assert_idle(allow_ready=True)
-        self._health(legacy=True,local_web=False)
 
     def _old_shim(self, path):
         expected = {'install': 'setup.install', 'api': 'backend.api',
@@ -350,10 +370,14 @@ class PVE:
         self.command(['systemctl','daemon-reload'])
 
     def quiesce(self, transaction):
+        application = transaction.data.get('kind') == 'application'
         if 'host_services' not in transaction.data:
             services={}
             units=self.units
-            if transaction.plan.schema == 3:
+            if application:
+                # Restarting startup cleanup tears down both running and ready instances.
+                units=tuple(unit for unit in units if unit not in ('cleanup','start-vm.service'))
+            elif transaction.plan.schema == 3:
                 from . import vpn
                 transaction.save(vpn_identity=vpn.inspect())
                 units=(*units,vpn.UNIT)
@@ -374,7 +398,7 @@ class PVE:
             transaction.save(host_services=services, web_services=web_services, web_runtime=web_runtime,
                 generated=getattr(self, 'generated', {}), generated_modes=getattr(self,'generated_modes',{}),
                 legacy_shims=getattr(self, 'legacy_shims', {}))
-        if transaction.plan.schema == 3:
+        if not application and transaction.plan.schema == 3:
             from . import backup_cron
             backup_cron.capture(transaction)
         self._host_guard()
@@ -385,13 +409,16 @@ class PVE:
         while any(self._prediction_processes()):
             if time.monotonic()>deadline:raise RuntimeError('Prediction worker did not finish')
             time.sleep(1)
-        self.assert_idle(allow_ready=True)
-        with closing(self.database.connect()) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT id FROM challenges WHERE lifecycle_state='READY'")
-                ready=[row[0] for row in cursor.fetchall()]
-        self._teardown_ready(ready)
-        self.assert_idle(allow_ready=False)
+        if application:
+            self.assert_idle(allow_ready=True, keep_instances=True)
+        else:
+            self.assert_idle(allow_ready=True)
+            with closing(self.database.connect()) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT id FROM challenges WHERE lifecycle_state='READY'")
+                    ready=[row[0] for row in cursor.fetchall()]
+            self._teardown_ready(ready)
+            self.assert_idle(allow_ready=False)
         transaction.save(protected_hashes=self.protected_hashes(transaction.plan.protected_tables))
 
     def _teardown_ready(self, ready):
@@ -442,19 +469,7 @@ class PVE:
             transaction.save(readonly_template_exports=exports)
         return files[0]
 
-    def checkpoint(self, transaction):
-        directory=private_directory(Path(self.config.backup_directory)/transaction.path.name)
-        transaction.save(backup_directory=str(directory))
-        if 'backup_cron' in transaction.data:
-            write_json(directory/'root-crontab.json', transaction.data['backup_cron'])
-        from .identifiers import preserve
-        transaction.save(id_watermarks=preserve(self.database,self.state/'id-watermarks.json'))
-        templates=self.template_catalogue()
-        transaction.save(template_catalogue=templates,
-                         backup_challenge_templates=getattr(self.config,'backup_challenge_templates',True))
-        from .image_checkpoint import create
-        library=self.environment.get('HEIST_ARTIFACT_LIBRARY','/var/lib/vz/import')
-        transaction.save(image_checkpoint=create(library,directory/'image-library'))
+    def _stage_artifacts(self, transaction, directory):
         if transaction.plan.ui_bundle:
             from heist.ui_assets import inspect_bundle, digest
             bundle = transaction.plan.ui_bundle
@@ -472,6 +487,30 @@ class PVE:
             inspect_bundle(data,transaction.plan.target)
             write_file(directory/'web-runtime.tar.gz',data)
             transaction.save(runtime_bundle_checkpoint=str(directory/'web-runtime.tar.gz'))
+
+    def checkpoint_application(self, transaction):
+        directory=private_directory(Path(self.config.backup_directory)/transaction.path.name)
+        manager=Backups(PostgreSQL(self.database,self.config.vm('database').ssh),directory/'database')
+        dump=manager.create('release')
+        preserved={str(path):sha256(path) for path in self.host_configuration_paths() if path.is_file()}
+        transaction.save(database_backup=str(dump), preserved_files=preserved,
+                         backup_directory=str(transaction.path))
+        self._stage_artifacts(transaction, transaction.path)
+
+    def checkpoint(self, transaction):
+        directory=private_directory(Path(self.config.backup_directory)/transaction.path.name)
+        transaction.save(backup_directory=str(directory))
+        if 'backup_cron' in transaction.data:
+            write_json(directory/'root-crontab.json', transaction.data['backup_cron'])
+        from .identifiers import preserve
+        transaction.save(id_watermarks=preserve(self.database,self.state/'id-watermarks.json'))
+        templates=self.template_catalogue()
+        transaction.save(template_catalogue=templates,
+                         backup_challenge_templates=getattr(self.config,'backup_challenge_templates',True))
+        from .image_checkpoint import create
+        library=self.environment.get('HEIST_ARTIFACT_LIBRARY','/var/lib/vz/import')
+        transaction.save(image_checkpoint=create(library,directory/'image-library'))
+        self._stage_artifacts(transaction, directory)
         manager=Backups(PostgreSQL(self.database,self.config.vm('database').ssh),directory/'database')
         dump=manager.create('release')
         transaction.save(database_backup=str(dump))
@@ -578,15 +617,18 @@ class PVE:
         self.command(['git','-C',self.installation,'checkout','--detach',commit])
 
     def deploy(self,transaction):
+        application = transaction.data.get('kind') == 'application'
         self._checkout(transaction,transaction.plan.target)
         self._host_guard()
-        self.start_vms()
+        if not application:
+            self.start_vms()
         plan=transaction.plan
         if plan.schema == 3:
             from .browser_deployment import deploy
             deploy(self, transaction)
-            from .vpn import configure
-            configure(transaction)
+            if not application:
+                from .vpn import configure
+                configure(transaction)
             return
         before={name:hashlib.sha256(blob(self.installation,plan.source,'webserver/html/'+name)).hexdigest() for name in plan.web_before}
         after={name:hashlib.sha256(blob(self.installation,plan.target,'webserver/html/'+name)).hexdigest() for name in plan.web_after}
@@ -621,9 +663,10 @@ class PVE:
                 if legacy_database_role(self.installation,self.environment,transaction.data['preserved_files'])!=legacy:
                     raise RuntimeError('Legacy PHP database-role settings changed during maintenance')
             migrate(self.database,transaction.plan,web_role=secret['role'],web_password=secret['password'],previous_web_role=transaction.data.get('previous_browser_role'),legacy_web_role=legacy)
-            environment = {**os.environ, 'HEIST_BACKEND_ENV': str(self.config.backend_env), 'HEIST_MAINTENANCE_FILE': str(self.marker)}
-            subprocess.run([str(self.installation/'.venv/bin/python'), '-m', 'heist.platform.cleanup'],
-                           cwd=self.installation, env=environment, check=True, capture_output=True, timeout=300)
+            if transaction.data.get('kind') != 'application':
+                environment = {**os.environ, 'HEIST_BACKEND_ENV': str(self.config.backend_env), 'HEIST_MAINTENANCE_FILE': str(self.marker)}
+                subprocess.run([str(self.installation/'.venv/bin/python'), '-m', 'heist.platform.cleanup'],
+                               cwd=self.installation, env=environment, check=True, capture_output=True, timeout=300)
         else:
             migrate(self.database,transaction.plan)
 
@@ -661,7 +704,7 @@ class PVE:
         from . import backup_cron
         backup_cron.verify(transaction, target=target)
         self.verify_source(transaction, target=target)
-        if target and transaction.plan.schema==3 and transaction.data['kind']!='rollback':
+        if target and transaction.plan.schema==3 and transaction.data['kind'] not in ('rollback', 'application'):
             from .browser_deployment import verify_autostart
             verify_autostart(self)
         legacy_role=transaction.data.get('legacy_browser_role')
@@ -812,8 +855,9 @@ class PVE:
 
     def abort_before_deploy(self,transaction):
         if 'host_services' not in transaction.data:return
-        self.tasks.settle(transaction)
-        self.start_vms()
+        if transaction.data.get('kind') != 'application':
+            self.tasks.settle(transaction)
+            self.start_vms()
         self.command(['systemctl','start','backend'])
         self.remote(self.config.vm('web'),web.FINISH,{'services':{'apache2':{'active':True,'enabled':False},'cron':{'active':False,'enabled':False}},'open':False})
 
@@ -822,7 +866,8 @@ class PVE:
         self.verify_source(transaction, target=bool(transaction.data.get('committed')))
         services=transaction.data.get('resume_host_services',transaction.data.get('target_host_services',transaction.data['host_services']))
         web_services=transaction.data.get('resume_web_services',transaction.data.get('target_web_services',transaction.data['web_services']))
-        self.start_vms()
+        if transaction.data.get('kind') != 'application':
+            self.start_vms()
         self.verify_web_runtime(transaction)
         self.marker.unlink(missing_ok=True)
         fsync_directory(self.state)
@@ -839,7 +884,11 @@ class PVE:
         if transaction.data.get('writers_may_have_resumed'):
             return
         before_checkpoint = not transaction.data.get('checkpoint_ready') and not transaction.data.get('committed')
-        self.assert_idle(allow_ready=before_checkpoint)
-        services = ['backend'] if before_checkpoint else ['backend','cleanup']
+        if transaction.data.get('kind') == 'application':
+            self.assert_idle(allow_ready=True, keep_instances=True)
+            services = ['backend']
+        else:
+            self.assert_idle(allow_ready=before_checkpoint)
+            services = ['backend'] if before_checkpoint else ['backend','cleanup']
         self.command(['systemctl','start',*services],timeout=180)
         transaction.save(writers_may_have_resumed=True)

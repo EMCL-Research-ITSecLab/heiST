@@ -46,8 +46,7 @@ python3 -m tools.build.release build --version 0.4.0-rc.6 \
 ```
 
 The output contains the frontend bundle, browser runtime, and `build.json` with
-the source commit and checksums. Production apply also requires its separate
-acceptance receipt. To assemble only the pinned wheels, use `wheelhouse` with
+the source commit and checksums. To assemble only the pinned wheels, use `wheelhouse` with
 the same `--wheel-source` and a new `--output` directory.
 
 Schema-3 release planning compares every bundled Python source byte and the
@@ -57,11 +56,10 @@ standalone UI bundle and pins both full artifact hashes. The CLI accepts
 and schema-2 releases refuse an undeclared runtime. Planning tests reject altered
 source even when an artifact's internal checksums have been recomputed.
 
-The existing-installation Proxmox adapter supports schema-3 releases, including
-versioned browser runtimes, database roles, templates and checkpointed recovery.
-Published release manifests are under `releases/`. Applying a release normally
-requires source-bound appliance acceptance; see [updates](UPDATES.md). A dated
-operator waiver is an exception and never counts as a passing rehearsal.
+Routine updates of the installed Flask runtime use a PostgreSQL backup and
+service health checks. `tools.build.release deploy` builds and applies a committed
+ref in one step. See [updates](UPDATES.md) for the application upgrade and legacy
+recovery workflows.
 
 The installer
 checks that pinned hash again, creates an immutable versioned venv, installs with

@@ -1,5 +1,6 @@
 """Prepare a heiST release manifest, offline wheelhouse, and source-bound artifacts."""
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import tomllib
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 if __package__ in (None, ''):
@@ -16,7 +18,7 @@ if __package__ in (None, ''):
 from heist.files import sha256
 from heist.rollout.manifest import git, revision
 from heist.runtime_bundle import MAX_BYTES, requirements, wheel_identity
-from tools.build.release_remote import ARTIFACTS, remote_action
+from tools.build.release_remote import ARTIFACTS, installed_source, remote_action
 from tools.build.runtime import build as build_runtime
 
 VERSION = r'\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?'
@@ -164,6 +166,44 @@ def build(root, version, sources, output):
             raise
 
 
+def deploy_ref(root, args):
+    source = revision(root, args.ref)
+    output = args.output.resolve()
+    if output.is_relative_to(root):
+        raise ValueError('Choose an output directory outside the source checkout')
+    wheels = [path.resolve(strict=True) for path in args.wheel_source]
+    installation, baseline = installed_source(args.host, args.remote_python, args.deployment_config)
+    if source == baseline:
+        raise ValueError('The requested source commit is already installed')
+    print(f'Building from {source} for installed baseline {baseline}', flush=True)
+    with TemporaryDirectory(prefix='heist-dev-release-') as temporary:
+        runner = Path(temporary) / 'source'
+        git(root, 'clone', '--quiet', '--shared', '--no-checkout', '--', str(root), str(runner))
+        git(runner, 'switch', '--quiet', '--detach', source)
+        if subprocess.run(['git', '-C', str(runner), 'cat-file', '-e', baseline + '^{commit}'],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            git(runner, '-c', 'core.sshCommand=ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no',
+                'fetch', '--no-tags', '--no-write-fetch-head', '--', f'{args.host}:{installation}', baseline)
+        parents, title = git(runner, 'show', '-s', '--format=%P%n%s', baseline).decode().splitlines()
+        if parents == source and re.fullmatch(r'Prepare \d+\.\d+\.\d+-dev\.\d+ from ' + source, title):
+            raise ValueError('The requested source commit is already installed as a dev release')
+        project = tomllib.loads((runner / 'pyproject.toml').read_text(encoding='utf-8'))
+        base_version = project['project']['version']
+        core = base_version.split('-', 1)[0]
+        version = f'{core}-dev.{datetime.now(timezone.utc):%Y%m%d%H%M%S}'
+        metadata = prepare(runner, version, base_version, [baseline]).relative_to(runner)
+        git(runner, 'add', '--', str(metadata), 'pyproject.toml', 'frontend/package.json', 'frontend/package-lock.json')
+        git(runner, '-c', 'user.name=heiST Release Builder', '-c', 'user.email=release-builder@localhost',
+            'commit', '--quiet', '--no-gpg-sign', '-m', f'Prepare {version} from {source}')
+        build(runner, version, wheels, output)
+        git(runner, 'branch', 'heist-dev-build', 'HEAD')
+        git(runner, 'bundle', 'create', str(output / 'source.bundle'), 'HEAD', 'refs/heads/heist-dev-build')
+        print(f'Release files saved to {output}', flush=True)
+        remote_action(runner, SimpleNamespace(action='rollout', release_dir=output, host=args.host,
+                                              remote_dir=args.remote_dir, remote_python=args.remote_python,
+                                              deployment_config=args.deployment_config, apply=not args.plan_only))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
@@ -191,6 +231,15 @@ def main(argv=None):
         if action == 'rollout':
             command.add_argument('--deployment-config', default='/root/heist-deployment.json')
             command.add_argument('--apply', action='store_true', help='Start the production rollout after planning')
+    deploy = commands.add_parser('deploy', help='Build and deploy a committed ref against the installed version')
+    deploy.add_argument('--ref', default='dev', help='Committed Git ref (default: dev)')
+    deploy.add_argument('--wheel-source', type=Path, action='append', required=True)
+    deploy.add_argument('--output', type=Path, required=True, help='New directory for the built release and status lookup')
+    deploy.add_argument('--host', default='heist-prod')
+    deploy.add_argument('--remote-dir')
+    deploy.add_argument('--remote-python', default='/root/heiST/.venv/bin/python')
+    deploy.add_argument('--deployment-config', default='/root/heist-deployment.json')
+    deploy.add_argument('--plan-only', action='store_true', help='Build and stage the release without applying it')
     args = parser.parse_args(argv)
     try:
         if args.action == 'prepare':
@@ -201,6 +250,8 @@ def main(argv=None):
         elif args.action == 'build':
             build(ROOT, args.version, args.wheel_source, args.output.resolve())
             print(args.output.absolute())
+        elif args.action == 'deploy':
+            deploy_ref(ROOT, args)
         else:
             remote_action(ROOT, args)
     except subprocess.CalledProcessError as error:

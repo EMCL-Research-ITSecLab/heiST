@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from heist.rollout.controller import Transaction
 from heist.rollout.manifest import Plan
@@ -12,6 +12,53 @@ from heist.rollout.pve import PVE
 
 
 class RestoreIdentityTests(unittest.TestCase):
+    def test_application_checkpoint_writes_only_a_database_backup_to_backup_storage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup = root / 'backup'
+            backup.mkdir()
+            journal = root / 'journal'
+            journal.mkdir()
+            adapter = PVE.__new__(PVE)
+            adapter.database = Mock()
+            adapter.config = SimpleNamespace(backup_directory=str(backup), vm=Mock())
+            adapter.host_configuration_paths = Mock(return_value=[])
+            adapter._stage_artifacts = Mock()
+            adapter.command = Mock()
+            adapter.template_catalogue = Mock()
+            transaction = Transaction(journal, {'kind': 'application'})
+            archive = backup / 'journal/database/generation/database.backup'
+            with patch('heist.rollout.pve.Backups') as backups:
+                backups.return_value.create.return_value = archive
+                adapter.checkpoint_application(transaction)
+            self.assertEqual(transaction.data['database_backup'], str(archive))
+            self.assertEqual(transaction.data['backup_directory'], str(journal))
+            self.assertNotIn('snapshots', transaction.data)
+            adapter._stage_artifacts.assert_called_once_with(transaction, journal)
+            adapter.command.assert_not_called()
+            adapter.template_catalogue.assert_not_called()
+
+    def test_application_quiescence_preserves_ready_and_running_instances(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plan = Plan(3, '/fixture', 'old', 'new', '0.4.0', 'manifest', 'sha', 'config', (), (), ())
+            transaction = Transaction(Path(directory), {'kind': 'application', 'plan': plan.to_dict(),
+                                                        'host_services': {'backend': {}}})
+            adapter = PVE.__new__(PVE)
+            adapter.config = Mock()
+            adapter._host_guard = Mock()
+            adapter.remote = Mock()
+            adapter.command = Mock()
+            adapter._prediction_processes = Mock(return_value=iter(()))
+            adapter.assert_idle = Mock()
+            adapter.database = Mock()
+            adapter._teardown_ready = Mock()
+            adapter.protected_hashes = Mock(return_value={})
+            adapter.quiesce(transaction)
+            adapter.command.assert_called_once_with(['systemctl', 'stop', 'backend'], timeout=180)
+            adapter.assert_idle.assert_called_once_with(allow_ready=True, keep_instances=True)
+            adapter._teardown_ready.assert_not_called()
+            adapter.database.connect.assert_not_called()
+
     def test_reviewed_split_browser_baseline_applies_only_to_exact_backend_source(self):
         adapter=PVE.__new__(PVE)
         adapter.config=SimpleNamespace(reviewed_browser_baseline={'backend':'a'*40,'browser':'b'*40})

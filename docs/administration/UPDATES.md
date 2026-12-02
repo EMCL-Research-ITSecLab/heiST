@@ -1,5 +1,39 @@
 # Scheduled maintenance updates
 
+Routine updates of the installed Flask application take a verified PostgreSQL
+dump, deploy the pinned frontend and backend, apply migrations, and check
+readiness before reopening writes. Application workers pause briefly during
+maintenance. The VMs, VPN, and ready challenge pools continue running, and
+the backup directory receives only the database backup. The rollout has no
+clone receipt requirement.
+
+## Deploy committed changes from dev
+
+From a workstation with Node.js 24+ and the pinned offline wheel cache, run:
+
+```sh
+python3 -m tools.build.release deploy --ref dev \
+  --wheel-source "$HEIST_WHEELS" --output "$NEW_RELEASE_DIR"
+```
+
+The command reads the installed Git revision over SSH, creates an immutable
+build of the requested commit in a temporary checkout, and starts the rollout.
+It leaves the `dev` branch and local edits intact. `--host` and
+`--deployment-config` select the installation. `--plan-only` stages the build
+and plan for review. To apply a staged build, use `rollout --release-dir
+"$NEW_RELEASE_DIR" --apply` with the same host and configuration. Check an
+in-progress or finished deployment with:
+
+```sh
+python3 -m tools.build.release status --release-dir "$NEW_RELEASE_DIR"
+```
+
+A failed backup reopens the previous release. A failure during deployment or
+migration keeps the application in maintenance and records the database backup
+and failure in the transaction journal. After completed migrations, `upgrade
+resume` can recheck readiness and open the application. Database restores are
+explicit and require compatible application code.
+
 ## Roll out a built release over SSH
 
 Configure the `heist-prod` host alias in `~/.ssh/config` with a root login,
@@ -17,8 +51,6 @@ and exact source commit, creates a separate runner on the host, and saves a plan
 python3 -m tools.build.release rollout --release-dir "$RELEASE_DIR"
 ```
 
-Review the plan against the intended host and confirm that the configured
-acceptance receipt matches the exact target before starting scheduled maintenance.
 The `--apply` command refreshes the plan and starts the existing launcher in the
 background. Check its result using `status`.
 
@@ -37,8 +69,8 @@ journal before using the existing recovery procedure.
 
 The operator can start a prepared, immutable release without keeping an SSH
 terminal open. Use a **separate target-release checkout**, a reviewed deployment
-configuration and a plan from `upgrade plan`. The launcher never fetches source,
-changes the backup policy, retries an update or bypasses production admission.
+configuration and a plan from `upgrade plan`. The launcher uses the staged
+source, plan and deployment configuration and records a single update attempt.
 
 ```sh
 cd /root/heist-release-runner-TARGET
@@ -59,14 +91,19 @@ failures retain `launcher-error.log`. The outer `nohup.log` captures failures
 that happen before a private run directory can be created. Keep logs private;
 they may contain operational details.
 
-Use `--check-only` to validate only runner/config/plan integrity without starting
-maintenance. This does **not** certify admission, platform health or available
+Use `--check-only` to validate runner/config/plan integrity before starting
+maintenance. This leaves platform health and available
 backup storage. An exit code of zero from the background shell only confirms
 process launch; check the run status for the actual deployment result. Do not
 start a second apply after an error. Inspect the transaction first; the existing
 `upgrade resume` recovery is available through `--action resume` after review.
 
-For a rollout that deliberately omits **challenge VM/template archives**, set
+## Full-platform checkpoints and historical recovery
+
+The following checkpoint options and clone rehearsals apply to the historical
+full-platform controller and its existing recovery journals.
+
+For a full-platform rollout that deliberately omits **challenge VM/template archives**, set
 `backup_challenge_templates: false` in the reviewed deployment JSON **before
 planning**. The default remains true. This policy is included in the admission
 fingerprint and recorded in the checkpoint. Infrastructure VMs (web, database,
@@ -88,22 +125,18 @@ baseline, including its recovery verification, and is admission-bound. Other
 source revisions still require matching browser source. Empty/default settings
 preserve prior admission fingerprints.
 
-The current production baseline is backend `c1cf81150b6e91373ceac39a26f6e682da059d29`
+An earlier production baseline was backend `c1cf81150b6e91373ceac39a26f6e682da059d29`
 and browser `8568026fb430e3a5935ce414ecf9567b96b02d30`. Declaring compatibility in
 the release manifest is not a passing production-clone rehearsal. An earlier
 release-specific operator exception must never be reused for a new target.
 
-The Flask target has **not yet completed production acceptance**.
-`bin/install` refuses before provisioning. Protocol 3 requires a private,
-checksum-bound production-clone acceptance report before maintenance; no passing
-production report has been issued. The legacy instructions below remain useful for recovery
-rehearsals; they do not deploy the new Flask UI. The native browser-role rehearsal
-is documented in [UI verification](../testing/UI-VERIFICATION.md).
+The full-platform Flask rehearsal requires a private, checksum-bound
+production-clone acceptance report. Fresh installer provisioning remains
+unavailable through `bin/install`. The native browser-role rehearsal is
+documented in [UI verification](../testing/UI-VERIFICATION.md).
 
-Updating an existing installation uses `bin/heist upgrade`; it does not rerun
-provisioning, networking or database initialization. No updater can guarantee recovery from untested storage, missing
-backups or an unknown production baseline. Rehearse the exact release on an
-isolated restored production clone before its first production rollout.
+The procedures below describe historical appliance upgrades and recovery. The
+application update command is documented above.
 
 ## Scope and prerequisites
 
@@ -118,7 +151,7 @@ The manifest declares supported starting commits, migration checksums and protec
 student/grade tables. An update from an undeclared commit is refused. This declaration
 records compatibility intent; the deployment's acceptance report supplies evidence.
 
-For protocol 3, set `acceptance_receipt` and `acceptance_sha256` together in the
+For a full-platform protocol 3 rehearsal, set `acceptance_receipt` and `acceptance_sha256` together in the
 private deployment JSON after the complete isolated rehearsal passes. The receipt
 binds the exact source/target commits, infrastructure VM UUIDs and all semantic
 deployment settings. It references private, individually hashed JSON evidence for
@@ -127,6 +160,42 @@ newer data, reboot, exercise lifecycle, VPN/monitoring, legacy credential retire
 strict tests with zero skips, and backup-transport recovery. Changed settings,
 failed checks, modified receipts or a different release refuse admission. Recovery
 of an existing journal remains available without issuing a new acceptance report.
+
+After the checks have passed, put the receipts in one mode-0700 directory as
+`CHECK.json` (for example, `strict_tests.json` and `precommit_recovery.json`).
+Keep the files mode 0600 and owned by the account running admission. Assemble
+the report with the original reviewed deployment settings and upgrade plan.
+
+```sh
+python3 -m tools.testing.acceptance assemble \
+  --config "$DEPLOYMENT_JSON" --plan "$PLAN_JSON" --evidence-dir "$EVIDENCE_DIR" \
+  --web-uuid "$CLONE_WEB_UUID" --database-uuid "$CLONE_DATABASE_UUID" \
+  --monitoring-uuid "$CLONE_MONITORING_UUID"
+```
+
+Add the printed `acceptance_receipt` and `acceptance_sha256` values to the
+deployment JSON and generate a new plan. The receipt path must be absolute on
+the rollout host. See the [workstation strict test command](../testing/README.md)
+for the Python and PostgreSQL receipt.
+
+Start the precommit recovery check from the workstation once the disposable
+pilot contains the restored baseline and its completed checkpoint. Stage the
+built release and its clean `runner` checkout in the same private directory on
+the pilot. Save the isolated deployment configuration there as
+`pilot-deployment.json`.
+
+```sh
+sudo python3 -m tools.testing.acceptance clone \
+  --work "$PILOT_WORKSPACE" --release-dir "$PILOT_RELEASE_DIR"
+```
+
+The command reruns the workstation isolation verifier, checks the staged
+release, and selects the completed checkpoint for the installed baseline. If
+more than one matches, pass `--checkpoint` with the transaction ID. Use
+`--check-only` to check the inputs and checkpoint selection before starting.
+The command saves `precommit_recovery.json` in `WORK/acceptance-evidence` by
+default and lists the other receipt files still needed for assembly. This check
+stages the exact candidate and deliberately rolls back before commit.
 
 `reviewed_source_files` must be paired with `reviewed_source_commit`. The reviewed
 legacy bytes apply only to that starting revision; their checkpointed contents and
@@ -362,9 +431,8 @@ only unchanged, hash-bound files created by that deployment. Unknown local edits
 are retained for reconciliation, including edits made while VM restoration runs.
 Older and newer runtime selections are restored without deleting cached versions.
 
-Protocol 3 admission and the fresh installer remain closed until full installation,
-legacy migration and multi-VM upgrade/rollback acceptance pass. Portable helper
-assertions and the single-template native recovery test do not satisfy those gates.
+The whole-appliance protocol 3 rehearsal retains its clone acceptance check.
+Fresh installer provisioning has its own validation work.
 
 
 The protocol 3 branch now wires browser staging, a versioned privileged Gunicorn
@@ -373,9 +441,7 @@ verification. Planned host file hashes are journalled before writes. It selects 
 managed PVE certificate for the new internal API, keeps artifact writers behind
 maintenance, and schedules expiry through the persistent maintenance marker.
 Configure `web_hostname`, `web_certificate_key` and `wazuh_container` explicitly.
-The production admission guard is still closed: these paths have portable helper
-coverage, not complete target upgrade/failure/rollback acceptance. The installer
-continues to refuse execution before host bootstrap.
+The installer continues to refuse execution before host bootstrap.
 
 
 A later protocol 3 release may have no pending SQL. The adapter records the stopped

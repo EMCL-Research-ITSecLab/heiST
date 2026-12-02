@@ -3,6 +3,20 @@ from contextlib import closing
 from .manifest import blob
 
 
+def verify_applied(settings, plan):
+    expected = {migration.identifier: migration.sha256 for migration in plan.migrations}
+    with closing(settings.connect()) as connection:
+        connection.set_session(readonly=True)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_catalog.to_regclass('public.heist_schema_migrations')")
+            if cursor.fetchone()[0] is None:
+                return
+            cursor.execute('SELECT id, sha256 FROM public.heist_schema_migrations ORDER BY id')
+            for identifier, digest in cursor.fetchall():
+                if expected.get(identifier) != digest:
+                    raise RuntimeError('The release differs from an applied database migration: ' + identifier)
+
+
 def migrate(settings, plan, *, web_role=None, web_password=None, previous_web_role=None, legacy_web_role=None):
     if plan.schema == 3:
         from .browser_role import validate

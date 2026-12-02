@@ -5,11 +5,15 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 import uuid
 
 from heist.files import sha256
 from heist.rollout.config import Deployment
 from heist.rollout.admission import CHECKS,configuration_fingerprint,require
+from heist.rollout.manifest import Plan
+from tools.testing.acceptance import assemble, rehearse_clone, run_strict_tests
+from tools.testing.clone_acceptance import select_checkpoint
 
 
 class AdmissionTests(unittest.TestCase):
@@ -97,3 +101,72 @@ class AdmissionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'regular'):require(config,self.plan)
         path.unlink();self.evidence['reboot']['file']='../elsewhere.json'
         with self.assertRaisesRegex(RuntimeError,'sibling'):require(self.admitted(),self.plan)
+
+    def test_assembly_requires_passing_receipts_and_writes_an_admissible_report(self):
+        config_path = Path(__file__).resolve().parents[1] / 'config/deployment.example.json'
+        plan = Plan(3, self.config.installation, self.plan.source, self.plan.target,
+                    '0.4.0-rc.7', 'releases/0.4.0-rc.7.json', 'a' * 64,
+                    sha256(config_path), (), (), ())
+        plan_path = self.root / 'plan.json'
+        self.write(plan_path, plan.to_dict())
+        vm_uuids = self.report['vm_uuids']
+        reboot = self.root / 'reboot.json'
+        original = json.loads(reboot.read_text())
+        reboot.unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing acceptance receipts: reboot'):
+            assemble(config_path, plan_path, self.root, vm_uuids)
+        self.write(reboot, {**original, 'passed': False})
+        with self.assertRaisesRegex(RuntimeError, 'has not passed: reboot'):
+            assemble(config_path, plan_path, self.root, vm_uuids)
+        self.assertFalse((self.root / 'acceptance.json').exists())
+        self.write(reboot, original)
+        fields = assemble(config_path, plan_path, self.root, vm_uuids)
+        self.assertEqual(require(replace(self.config, **fields), plan), self.report)
+        with self.assertRaisesRegex(ValueError, 'already exists'):
+            assemble(config_path, plan_path, self.root, vm_uuids)
+
+    def test_strict_runner_uses_the_standard_receipt_and_returns_the_test_exit_code(self):
+        with patch('tools.testing.acceptance.postgres.main', return_value=1) as run:
+            self.assertEqual(run_strict_tests(self.root), 1)
+        run.assert_called_once_with(['--report', str(self.root / 'strict_tests.json')])
+
+    def test_select_checkpoint_requires_complete_matching_infrastructure_backups(self):
+        transactions = self.root / 'transactions'
+        journal = {'phase': 'COMPLETE', 'checkpoint_ready': True, 'plan': {'source': self.plan.source},
+                   'snapshots': {role: {} for role in self.report['vm_uuids']}}
+        first = transactions / 'first'
+        second = transactions / 'second'
+        for path in (first, second):
+            path.mkdir(parents=True)
+        self.write(first / 'transaction.json', {**journal, 'snapshots': {'web': {}}})
+        self.write(second / 'transaction.json', {**journal, 'phase': 'CHECKPOINTING'})
+        with self.assertRaisesRegex(RuntimeError, 'No complete baseline checkpoint'):
+            select_checkpoint(self.root, self.plan.source)
+        self.write(first / 'transaction.json', journal)
+        self.assertEqual(select_checkpoint(self.root, self.plan.source), first)
+        self.write(second / 'transaction.json', journal)
+        with self.assertRaisesRegex(RuntimeError, 'first, second'):
+            select_checkpoint(self.root, self.plan.source)
+        self.assertEqual(select_checkpoint(self.root, self.plan.source, 'second'), second)
+        with self.assertRaisesRegex(ValueError, 'transaction ID'):
+            select_checkpoint(self.root, self.plan.source, '../first')
+
+    def test_workstation_clone_verifies_isolation_before_ssh_and_saves_receipt(self):
+        directory = self.root / 'clone'
+        receipt = {'check': 'precommit_recovery', 'passed': True}
+        with patch('tools.local.verify_pilot_offline.verify') as verify, \
+             patch('tools.local.nested_pilot.ssh_args', return_value=['ssh', 'root@127.0.0.1']), \
+             patch('tools.testing.acceptance.subprocess.run') as ssh:
+            def execute(*args, **kwargs):
+                verify.assert_called_once_with(self.root)
+                return SimpleNamespace(stdout=json.dumps(receipt), returncode=0)
+            ssh.side_effect = execute
+            result = rehearse_clone(self.root, Path('/root/release'), Path('/usr/bin/python3'), directory)
+            command = ssh.call_args.args[0]
+            self.assertIn('StrictHostKeyChecking=yes', command)
+            self.assertEqual(command[-1], '/usr/bin/python3 - /root/release /usr/bin/python3')
+            with self.assertRaisesRegex(ValueError, 'receipt already exists'):
+                rehearse_clone(self.root, Path('/root/release'), Path('/usr/bin/python3'), directory)
+            ssh.assert_called_once()
+        self.assertEqual(json.loads(Path(result['receipt']).read_text()), receipt)
+        self.assertEqual(set(result['missing_receipts']), CHECKS - {'precommit_recovery'})

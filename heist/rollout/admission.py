@@ -23,10 +23,9 @@ def configuration_fingerprint(config):
     return hashlib.sha256(json.dumps(values,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
-def read_evidence(path,digest):
+def _read_evidence(path):
     path=Path(path)
-    if (not path.is_absolute() or path.is_symlink() or any(p.is_symlink() for p in path.parents)
-            or re.fullmatch('[a-f0-9]{64}',digest or '') is None):
+    if not path.is_absolute() or path.is_symlink() or any(p.is_symlink() for p in path.parents):
         raise RuntimeError('Require a private regular acceptance file and exact SHA256')
     parent=path.parent.stat()
     if parent.st_uid!=os.geteuid() or parent.st_mode & 0o077:
@@ -38,6 +37,19 @@ def read_evidence(path,digest):
                 or info.st_mode & 0o077 or info.st_size>2*1024**2):
             raise RuntimeError('Acceptance evidence must be a bounded private regular file')
         body=stream.read(2*1024**2+1)
+    if len(body)>2*1024**2:
+        raise RuntimeError('Acceptance evidence must be a bounded private regular file')
+    return body
+
+
+def evidence_sha256(path):
+    return hashlib.sha256(_read_evidence(path)).hexdigest()
+
+
+def read_evidence(path,digest):
+    if re.fullmatch('[a-f0-9]{64}',digest or '') is None:
+        raise RuntimeError('Require a private regular acceptance file and exact SHA256')
+    body=_read_evidence(path)
     if hashlib.sha256(body).hexdigest()!=digest:
         raise RuntimeError('Acceptance evidence checksum differs')
     result=json.loads(body)
@@ -49,6 +61,10 @@ def require(config,plan):
     if not config.acceptance_receipt or not config.acceptance_sha256:
         raise RuntimeError('Browser runtime requires source-bound production-clone acceptance; no maintenance was entered')
     report=read_evidence(config.acceptance_receipt,config.acceptance_sha256)
+    return validate_report(config,plan,report,Path(config.acceptance_receipt).parent)
+
+
+def validate_report(config,plan,report,parent):
     target=plan.source if plan.rollback else plan.target
     baseline=plan.target if plan.rollback else plan.source
     if (report.get('schema')!=1 or report.get('kind')!='production-clone-upgrade'
@@ -58,7 +74,6 @@ def require(config,plan):
     evidence=report.get('evidence')
     if not isinstance(evidence,dict) or set(evidence)!=CHECKS:
         raise RuntimeError('Complete production-clone acceptance evidence is required')
-    parent=Path(config.acceptance_receipt).parent
     for name,entry in evidence.items():
         if (not isinstance(entry,dict) or set(entry)!={'file','sha256'}
                 or not isinstance(entry['file'],str)
@@ -69,7 +84,7 @@ def require(config,plan):
             counts=item.get('counts',{})
             if (item.get('commit')!=target or item.get('dirty') is not False
                     or item.get('returncode')!=0 or item.get('strict_skips') is not True
-                    or type(counts.get('tests')) is not int or counts['tests']<=0
+                    or not isinstance(counts,dict) or type(counts.get('tests')) is not int or counts['tests']<=0
                     or any(type(counts.get(k)) is not int or counts[k]!=0
                            for k in ('failures','errors','skipped','expected_failures'))):
                 raise RuntimeError('Require passing exact-source strict tests with zero skips')

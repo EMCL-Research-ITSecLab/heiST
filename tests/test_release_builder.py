@@ -3,11 +3,12 @@ from hashlib import sha256
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from tools.build.release import migration_chain, prepare, wheelhouse
+from tools.build.release import deploy_ref, migration_chain, prepare, wheelhouse
 from tools.build.release_remote import ARTIFACTS, PREFLIGHT, copy_release, read_receipt, remote_action
 
 
@@ -54,6 +55,50 @@ class ReleaseBuilderTests(unittest.TestCase):
         self.assertIn(f'version = "{new}"', (self.root / 'pyproject.toml').read_text())
         self.assertEqual(json.loads((self.root / 'frontend/package.json').read_text())['version'], new)
         self.assertEqual(json.loads((self.root / 'frontend/package-lock.json').read_text())['packages']['']['version'], new)
+
+    def test_deploy_builds_committed_dev_with_an_immutable_manifest_for_current_host(self):
+        version = '0.4.0-rc.7'
+        self.write('releases/migrations/0001_base.sql', 'SELECT 1;')
+        self.write(f'releases/{version}.json', json.dumps({'schema': 3, 'version': version, 'migrations': migration_chain(self.root)}))
+        self.write('pyproject.toml', f'[project]\nversion = "{version}"\n')
+        self.write('frontend/package.json', json.dumps({'version': version}))
+        self.write('frontend/package-lock.json', json.dumps({'version': version, 'packages': {'': {'version': version}}}))
+        self.git('init', '-q', '-b', 'dev')
+        self.git('add', '.')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Installed baseline')
+        baseline = self.git('rev-parse', 'HEAD')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Dev change')
+        dev = self.git('rev-parse', 'HEAD')
+        with TemporaryDirectory() as temporary:
+            args = SimpleNamespace(ref='dev', output=Path(temporary) / 'output', wheel_source=[self.root],
+                                   host='heist-prod', remote_python='/usr/bin/python3', plan_only=False,
+                                   deployment_config='/root/heist-deployment.json', remote_dir=None)
+            def inspect_build(runner, candidate, wheels, output):
+                manifest = json.loads((runner / f'releases/{candidate}.json').read_text())
+                self.assertEqual(manifest['supported_from'], [baseline])
+                self.assertEqual(subprocess.check_output(['git', '-C', str(runner), 'rev-parse', 'HEAD^'],
+                                                        text=True).strip(), dev)
+                self.assertEqual(subprocess.check_output(['git', '-C', str(runner), 'status', '--porcelain']), b'')
+                output.mkdir()
+            with patch('tools.build.release.installed_source', return_value=('/root/heiST', baseline)), \
+                 patch('tools.build.release.build', side_effect=inspect_build) as build_release, \
+                 patch('tools.build.release.remote_action') as remote:
+                deploy_ref(self.root, args)
+                build_release.assert_called_once()
+                self.assertTrue(remote.call_args.args[1].apply)
+                self.assertTrue((args.output / 'source.bundle').is_file())
+            recorded = subprocess.check_output(['git', 'bundle', 'list-heads', str(args.output / 'source.bundle')],
+                                               text=True).splitlines()[0].split()[0]
+            with patch('tools.build.release_remote.read_receipt', return_value={'version': version, 'source_commit': recorded}), \
+                 patch('tools.build.release_remote.stage_remote') as stage:
+                def inspect_repository(repository, options, receipt, ssh, destination):
+                    self.assertEqual(subprocess.check_output(['git', '-C', str(repository), 'rev-parse', recorded + '^'],
+                                                            text=True).strip(), dev)
+                stage.side_effect = inspect_repository
+                remote_action(self.root, SimpleNamespace(action='rollout', release_dir=args.output, host=args.host, remote_dir=None))
+                stage.assert_called_once()
+        self.assertEqual(self.git('rev-parse', 'dev'), dev)
+        self.assertEqual(self.git('status', '--porcelain'), '')
 
     def make_wheel(self, directory, name, version, *, extra=''):
         path = self.root / directory / f'{name}-{version}-py3-none-any.whl'

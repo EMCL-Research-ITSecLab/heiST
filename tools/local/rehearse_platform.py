@@ -152,7 +152,8 @@ def main(argv=None):
     failures=transaction.data.get('failures',[])
     if len(failures)!=1 or failures[0]['type']!='PlannedVerificationFailure':
         raise AssertionError('Unexpected failure in the native target rehearsal')
-    receipt={'source_commit':plan.target,'baseline_source':plan.source,'transaction':transaction.path.name,
+    receipt={'check':'precommit_recovery','passed':True,
+             'source_commit':plan.target,'baseline_source':plan.source,'transaction':transaction.path.name,
              'target_verified':True,'expected_precommit_failure':True,'baseline_recovered':True,
              'candidate_committed':False,'whole_platform_upgrade_approved':False}
     write_json(args.output,receipt)

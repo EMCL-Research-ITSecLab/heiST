@@ -69,7 +69,7 @@ def _main(argv=None):
             return 0
         if not sys.stdin.isatty():
             parser.error('wizard requires an interactive terminal; use plan/apply for automation')
-        print('Scheduled maintenance pauses public web access and writers while all three VMs are checkpointed.')
+        print('Scheduled maintenance pauses public web access and writers during the update.')
         if input('Type the full target commit to apply this plan: ').strip() != plan.target:
             print('Update cancelled before maintenance.')
             return 2
@@ -98,7 +98,7 @@ def _main(argv=None):
             plan = Plan.from_dict(json.loads(args.plan.read_text()))
         if plan.config_sha256 != fingerprint:
             parser.error('Deployment configuration changed after planning')
-        transaction = controller.apply(plan)
+        transaction = controller.apply_application(plan) if plan.schema == 3 else controller.apply(plan)
     elif args.action == 'resume':
         active_transaction(state, fingerprint)
         transaction = controller.resume()

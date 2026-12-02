@@ -15,6 +15,18 @@ from heist.runtime_bundle import digest
 ARTIFACTS = ('frontend.tar.gz', 'browser-runtime.tar.gz')
 FILES = (*ARTIFACTS, 'build.json', 'source.bundle')
 
+INSTALLED_SOURCE = r'''
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+config = json.loads(Path(sys.argv[1]).read_text())
+installation = Path(config['installation']).resolve(strict=True)
+commit = subprocess.check_output(['git', '-C', str(installation), 'rev-parse', 'HEAD'], text=True).strip()
+print(json.dumps({'installation': str(installation), 'commit': commit}))
+'''
+
 PREFLIGHT = r'''
 import json
 from pathlib import Path
@@ -187,6 +199,16 @@ def preflight(root, receipt, ssh, python, config):
             stdin=subprocess.DEVNULL, stdout=None, timeout=30)
 
 
+def installed_source(host, python, config):
+    result = SSH(host).run([remote_path(python), '-c', INSTALLED_SOURCE, remote_path(config)],
+                           stdin=subprocess.DEVNULL, timeout=30)
+    source = json.loads(result.stdout)
+    commit = source['commit']
+    if not re.fullmatch('[a-f0-9]{40}', commit):
+        raise ValueError('The host returned an invalid installed commit')
+    return remote_path(source['installation']), commit
+
+
 def remote_action(root, args):
     receipt = read_receipt(args.release_dir)
     destination = remote_path(args.remote_dir or f"/root/heist-{receipt['version']}")
@@ -194,6 +216,17 @@ def remote_action(root, args):
     if args.action == 'status':
         ssh.run([remote_path(args.remote_python), '-c', STATUS, destination], stdout=None, timeout=30)
         return
+    source_bundle = args.release_dir / 'source.bundle'
+    if source_bundle.is_file() and not source_bundle.is_symlink():
+        with TemporaryDirectory(prefix='heist-release-source-') as temporary:
+            repository = Path(temporary) / 'source.git'
+            git(root, 'clone', '--quiet', '--bare', '--', str(source_bundle.resolve()), str(repository))
+            stage_remote(repository, args, receipt, ssh, destination)
+        return
+    stage_remote(root, args, receipt, ssh, destination)
+
+
+def stage_remote(root, args, receipt, ssh, destination):
     if args.action == 'rollout':
         config = remote_path(args.deployment_config)
         python = remote_path(args.remote_python)

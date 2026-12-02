@@ -1,5 +1,7 @@
 """The interactive wizard never enters maintenance without exact commit approval."""
 import io
+from dataclasses import replace
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -48,6 +50,17 @@ class WizardTests(unittest.TestCase):
              patch('heist.rollout.pve.PVE'), patch('heist.rollout.cli.Controller', return_value=controller):
             self.assertEqual(main(self.arguments), 0)
         controller.apply.assert_called_once_with(self.plan)
+
+    def test_browser_apply_uses_the_application_rollout(self):
+        plan = replace(self.plan, schema=3)
+        source = self.root / 'plan.json'
+        source.write_text(json.dumps(plan.to_dict()))
+        controller = Mock()
+        controller.apply_application.return_value = Transaction(self.root / 'transaction', {'phase': 'COMPLETE', 'plan': plan.to_dict()})
+        with patch('heist.rollout.pve.PVE'), patch('heist.rollout.cli.Controller', return_value=controller), patch('sys.stdout', new_callable=io.StringIO):
+            self.assertEqual(main(['apply', '--config', str(self.config), '--plan', str(source)]), 0)
+        controller.apply_application.assert_called_once_with(plan)
+        controller.apply.assert_not_called()
 
     def test_recovery_rehearsal_refuses_before_loading_config_without_explicit_fixture_optin(self):
         from tools.local.rehearse_recovery import main as rehearse

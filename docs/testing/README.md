@@ -32,6 +32,18 @@ It creates a private network namespace; never enable it on production. Missing
 opt-ins are reported as skips, not successful coverage. CI runs portable/API
 and PostgreSQL tests; privileged VM acceptance belongs on a local workstation.
 
+Run the strict release suite from a clean checkout of the exact candidate commit
+on the workstation. The command uses the existing test Python environment and
+the pinned local Docker PostgreSQL image. It prints the paths to the private
+`strict_tests.json` receipt and `strict_tests.log`.
+
+```sh
+sudo .venv/bin/python -B -m tools.testing.acceptance strict
+```
+
+Use `--evidence-dir` to choose a private output directory. The strict suite
+counts as one check in the production-clone acceptance report.
+
 ## Web application
 
 The maintained web application uses React and Flask. Run `make test-frontend`

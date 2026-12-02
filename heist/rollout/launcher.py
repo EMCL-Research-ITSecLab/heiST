@@ -103,7 +103,8 @@ def main(argv=None):
                 raise
             details={'target':plan.target,'baseline':plan.source,'action':args.action,
                      'config_sha256':sha256(args.config),'plan_sha256':sha256(args.plan),
-                     'challenge_template_backups':config.backup_challenge_templates,
+                     'backup_kind':'postgresql' if plan.schema==3 else 'whole-platform',
+                     'challenge_template_backups':plan.schema!=3 and config.backup_challenge_templates,
                      'state_directory':config.state_directory}
             write_json(run/'request.json',details)
             if args.check_only:

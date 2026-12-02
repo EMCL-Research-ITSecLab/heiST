@@ -36,6 +36,50 @@ class RolloutTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'not drained'):self.controller.apply(self.plan)
         self.operations.quiesce.assert_not_called();self.operations.checkpoint.assert_not_called()
 
+    def test_application_update_backs_up_sql_before_deploying(self):
+        from unittest.mock import call
+        result = self.controller.apply_application(self.plan)
+        self.assertEqual(result.data['kind'], 'application')
+        self.assertEqual(result.data['phase'], 'COMPLETE')
+        self.operations.assert_has_calls([
+            call.preflight(self.plan, application=True), call.quiesce(result),
+            call.checkpoint_application(result), call.deploy(result), call.migrate(result),
+            call.verify(result, target=True), call.finish(result),
+        ])
+        self.operations.checkpoint.assert_not_called()
+        self.operations.restore.assert_not_called()
+        with self.assertRaisesRegex(ValueError, 'PostgreSQL backup'):
+            self.controller.rollback(result.path.name, confirm_version=self.plan.version)
+
+    def test_application_backup_failure_reopens_the_previous_release(self):
+        self.operations.checkpoint_application.side_effect = RuntimeError('backup failed')
+        with self.assertRaisesRegex(RuntimeError, 'backup failed'):
+            self.controller.apply_application(self.plan)
+        self.assertEqual(self.transaction().data['phase'], 'ROLLED_BACK')
+        self.operations.abort_before_deploy.assert_called_once()
+        self.operations.deploy.assert_not_called()
+        self.operations.restore.assert_not_called()
+
+    def test_application_migration_failure_keeps_maintenance_without_vm_recovery(self):
+        self.operations.migrate.side_effect = RuntimeError('migration failed')
+        with self.assertRaisesRegex(RuntimeError, 'migration failed'):
+            self.controller.apply_application(self.plan)
+        self.assertEqual(self.transaction().data['phase'], 'RECOVERY_REQUIRED')
+        self.assertTrue((self.state / 'active.json').exists())
+        with self.assertRaisesRegex(RuntimeError, 'Application deployment was interrupted'):
+            self.controller.resume()
+        self.operations.restore.assert_not_called()
+        self.operations.finish.assert_not_called()
+
+    def test_application_resume_rechecks_target_without_replaying_completed_migrations(self):
+        self.operations.verify.side_effect = RuntimeError('service not ready')
+        with self.assertRaisesRegex(RuntimeError, 'service not ready'):
+            self.controller.apply_application(self.plan)
+        self.operations.verify.side_effect = None
+        self.assertEqual(self.controller.resume().data['phase'], 'COMPLETE')
+        self.operations.migrate.assert_called_once()
+        self.operations.restore.assert_not_called()
+
     def test_every_precommit_failure_recovers_without_resuming_unverified_new_code(self):
         for stage in ('quiesce','checkpoint','deploy','migrate','verify'):
             with self.subTest(stage=stage),tempfile.TemporaryDirectory() as directory:

@@ -28,33 +28,23 @@ outside Git. Keep private appliance data under one external build root such as
 `/mnt/data/heist-builds`. See [local testing](../testing/LOCAL-APPLIANCE.md),
 [test commands](../testing/README.md) and [updates/recovery](../administration/UPDATES.md).
 
-## Preparing a release
+## Deploying a release
 
-1. Start from a reviewed source commit. Keep the version in `pyproject.toml` and
-   its `releases/*.json` manifest consistent.
-2. Declare exact supported starting commits. Declare ordered migration IDs/paths
-   and SHA256 digests; never edit a migration already applied elsewhere.
-3. Keep student/account/grade tables in the protected-data declaration. Add an
-   explicit reviewed adapter for dependency or infrastructure changes that the
-   current protocol refuses.
-4. Run portable/API, disposable PostgreSQL and private frontend tests. Rehearse
-   update, failure recovery, deliberate rollback and restart behavior against an
-   isolated restored production clone. Retain the exact commit and evidence.
-5. During scheduled maintenance, apply the reviewed immutable plan using a
-   separate release-runner checkout. Keep the original checkpoint and the newer
-   safety checkpoint required by the rollback policy.
+Run the relevant application tests, commit the changes on `dev`, and use
+`tools.build.release deploy` to build and deploy that commit. Keep published SQL
+migrations immutable and append new migrations in order. Keep student, account,
+and grade tables in the release's protected-data declaration.
 
 ```mermaid
 flowchart LR
     A[Review pinned plan] --> B[Preflight]
     B --> C[Gate public access and writers]
-    C --> D[Verify SQL and VM checkpoints]
+    C --> D[Take and verify PostgreSQL backup]
     D --> E[Deploy and migrate]
     E --> F[Verify health and protected data]
     F --> G[Durable commit]
     G --> H[Resume service]
-    E -->|Failure before commit| R[Restore and verify baseline]
-    R --> H
+    E -->|Deployment or migration failure| R[Keep maintenance for recovery]
     G -->|Interruption| S[Finish service restoration]
     S --> H
 ```

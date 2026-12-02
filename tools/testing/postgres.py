@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE = 'postgres@sha256:f9a7b9ebf6f56201f949db745e47bc423c0f0f8294bafe991cc10bf74b029657'
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--native-worker', action='store_true', help='Also exercise a temporary local systemd worker with inert VM commands')
     parser.add_argument('--wheelhouse', type=Path, help='Reviewed offline runtime wheels for the native worker test')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     report = args.report
     if args.native_worker and (not args.wheelhouse or not args.wheelhouse.is_dir()):
         parser.error('--native-worker requires --wheelhouse')

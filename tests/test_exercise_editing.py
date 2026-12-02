@@ -24,6 +24,7 @@ class ExerciseEditingTests(unittest.TestCase):
             return {'success':True}
         endpoints={'admin_configuration':('GET','/admin/challenges/configuration'),
                    'admin_configuration_change':('POST','/admin/challenges/configuration'),
+                   'admin_configuration_rebuild':('POST','/admin/challenges/rebuild'),
                    'admin_pool_details':('GET','/admin/pools/details'), 'admin_pool_change':('POST','/admin/pools/manage')}
         method,path=endpoints[name]
         response=self.internal.open(path,method=method,json=payload,base_url='https://backend.test',headers={'Authentication-Token':'test-token'})
@@ -104,3 +105,33 @@ class ExerciseEditingTests(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.json)
         self.assertEqual(response.json['data']['application'],'waiting_for_publication')
         self.assertEqual(self.sql('SELECT count(*) FROM challenges WHERE challenge_template_id=%s',(self.identifier,)),[(0,)])
+
+    def test_rebuild_updates_artifacts_in_place_and_only_publishes_after_import(self):
+        self.sql('UPDATE challenge_templates SET is_active=TRUE WHERE id=%s', (self.identifier,))
+        old = self.loaded()
+        candidate = deepcopy(old['definition'])
+        machine = candidate['vms'][0]
+        machine['ova_name'] = 'Replacement'
+        replacement = self.sql('INSERT INTO disk_files(user_id,display_name,proxmox_filename) VALUES (%s,%s,%s) RETURNING id',
+                               (self.user_id, 'Replacement', self.username+'-replacement.ova'))[0][0]
+
+        def verify_during_import(identifier, db, pool, *, mark_ready):
+            self.assertFalse(mark_ready)
+            state = self.sql('SELECT ready_to_launch,is_active FROM challenge_templates WHERE id=%s', (identifier,))
+            self.assertEqual(state, [(False, False)])
+            artifact = self.sql('SELECT disk_file_id FROM machine_templates WHERE id=%s', (machine['id'],))
+            self.assertEqual(artifact, [(replacement,)])
+
+        with patch('heist.platform.images.delete_templates.delete_machine_template_vms') as remove, \
+                patch('heist.platform.images.import_templates.import_machine_templates', side_effect=verify_during_import) as importer:
+            result = self.request(f'admin/challenges/{self.identifier}/rebuild', 'POST',
+                                  json={'definition': candidate, 'expected': old['fingerprint']})
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['data']['obsolete_artifact_ids'], [old['definition']['vms'][0]['artifact_id']])
+        remove.assert_called_once()
+        importer.assert_called_once()
+        after = self.loaded()
+        self.assertTrue(after['ready'])
+        self.assertTrue(after['definition']['isActive'])
+        self.assertEqual(after['definition']['vms'][0]['id'], machine['id'])
+        self.assertEqual(after['definition']['flags'][0]['id'], old['definition']['flags'][0]['id'])

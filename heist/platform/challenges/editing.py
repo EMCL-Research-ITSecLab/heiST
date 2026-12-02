@@ -45,19 +45,18 @@ def load(service, actor, identifier):
         return snapshot(cursor, actor, identifier)
 
 
-def update(service, actor, identifier, value, expected, *, request_id=None):
+def update(service, actor, identifier, value, expected, *, rebuild=False, request_id=None):
     from ..administration import AdminError
     if not isinstance(value, dict) or not isinstance(expected, str) or len(expected) != 64:
         raise AdminError('Refresh the configuration before saving', 400)
 
-    def change():
-        # Launch, warmup, import and teardown share this cross-process lease.
-        with template_guard(identifier), service.database(actor) as db, db.cursor(cursor_factory=RealDictCursor) as cursor:
+    def save():
+        with service.database(actor) as db, db.cursor(cursor_factory=RealDictCursor) as cursor:
             current = snapshot(cursor, actor, identifier, lock=True)
             old = current['definition']
             if expected != current['fingerprint']:
                 raise AdminError('Configuration changed; reload before saving')
-            if current['retired'] or old['isActive'] or current['instances']:
+            if current['retired'] or current['instances'] or (old['isActive'] and not rebuild):
                 raise AdminError('Set the pool to zero, wait for instances to finish, and pause the exercise before changing its configuration')
             cursor.execute('SELECT * FROM api.get_user_available_disk_files(%s)', (actor,))
             try:
@@ -66,16 +65,16 @@ def update(service, actor, identifier, value, expected, *, request_id=None):
                 flags = records(value.get('flags'), 'Flags', 1, 20)
             except DefinitionError as error:
                 raise AdminError(str(error), 400) from None
-            if parsed['is_active']:
+            if parsed['is_active'] and not rebuild:
                 raise AdminError('Save the configuration paused, then publish it separately', 400)
             old_machines = {row['id']:row for row in old['vms']}
             machine_ids = [row.get('id') for row in machines]
             if any(type(item) is not int for item in machine_ids) or len(set(machine_ids)) != len(machine_ids) or set(machine_ids) != set(old_machines):
-                raise AdminError('Keep the existing machines; use a draft clone to add, remove or replace source images', 400)
+                raise AdminError('Keep the existing machines; use a draft clone to add or remove machines', 400)
             for raw, machine in zip(machines, parsed['machines']):
                 previous = old_machines[raw['id']]
-                if machine['disk_file_id'] != previous['artifact_id']:
-                    raise AdminError('Use a draft clone to replace a source image', 400)
+                if machine['disk_file_id'] != previous['artifact_id'] and not rebuild:
+                    raise AdminError('Use the challenge update CLI to replace a source image', 400)
                 if len(previous['domain_names']) > 1:
                     raise AdminError('This legacy machine has multiple domain names; clone it as a draft for manual authoring')
             old_flags = {row['id']:row for row in old['flags']}
@@ -97,6 +96,12 @@ def update(service, actor, identifier, value, expected, *, request_id=None):
             cursor.execute('SELECT count(*) AS count FROM public.challenge_templates WHERE creator_id=%s AND id<>%s AND lower(name)=lower(%s)', (actor,identifier,parsed['name']))
             if cursor.fetchone()['count']:
                 raise AdminError('You already have an exercise with this name')
+            artifact_ids = {machine['disk_file_id'] for machine in parsed['machines']}
+            if rebuild:
+                cursor.execute('SELECT id FROM public.disk_files WHERE id=ANY(%s) AND user_id=%s AND is_available ORDER BY id FOR SHARE',
+                               (sorted(artifact_ids), actor))
+                if len(cursor.fetchall()) != len(artifact_ids):
+                    raise AdminError('A selected image is no longer available')
             cursor.execute("SELECT api.web_record_exercise_revision(%s,%s,'revision_saved')", (actor, identifier))
             # Rename in two passes to permit swapping names under unique constraints.
             reserved = {row['name'] for row in old['vms']} | {machine['name'] for machine in parsed['machines']}
@@ -107,8 +112,8 @@ def update(service, actor, identifier, value, expected, *, request_id=None):
                 reserved.add(candidate)
                 cursor.execute('UPDATE public.machine_templates SET name=%s WHERE id=%s', (candidate,raw['id']))
             for raw,machine in zip(machines,parsed['machines']):
-                cursor.execute('UPDATE public.machine_templates SET name=%s,cores=%s,ram_gb=%s,ad_role=%s WHERE id=%s',
-                               (machine['name'],machine['cores'],machine['ram_gb'],machine['ad_role'],raw['id']))
+                cursor.execute('UPDATE public.machine_templates SET name=%s,cores=%s,ram_gb=%s,ad_role=%s,disk_file_id=%s WHERE id=%s',
+                               (machine['name'],machine['cores'],machine['ram_gb'],machine['ad_role'],machine['disk_file_id'],raw['id']))
                 cursor.execute('DELETE FROM public.domain_templates WHERE machine_template_id=%s', (raw['id'],))
                 cursor.execute('INSERT INTO public.domain_templates(machine_template_id,domain_name) VALUES(%s,%s)', (raw['id'],machine['domain_name']))
             cursor.execute('DELETE FROM public.network_templates WHERE challenge_template_id=%s', (identifier,))
@@ -132,8 +137,35 @@ def update(service, actor, identifier, value, expected, *, request_id=None):
                                (identifier,hint['hint_text'],hint['unlock_points'],hint['order_index']))
             cursor.execute('UPDATE public.challenge_templates SET name=%s,description=%s,category=%s,difficulty=%s,hint=%s,solution=%s WHERE id=%s',
                            (*(parsed[key] for key in ('name','description','category','difficulty','hint','solution')),identifier))
-            cursor.execute("SELECT api.web_record_exercise_revision(%s,%s,'updated')", (actor,identifier))
-            return {'template_id':identifier, 'availability':'paused', 'grades_preserved':True}
+            if rebuild:
+                cursor.execute('UPDATE public.challenge_templates SET is_active=FALSE,ready_to_launch=FALSE WHERE id=%s', (identifier,))
+            else:
+                cursor.execute("SELECT api.web_record_exercise_revision(%s,%s,'updated')", (actor,identifier))
+            obsolete = {machine['artifact_id'] for machine in old['vms']} - artifact_ids
+            return parsed['is_active'], sorted(obsolete)
+
+    def change():
+        # Launch, warmup, import and teardown share this cross-process lease.
+        with template_guard(identifier):
+            active, obsolete = save()
+            result = {'template_id':identifier, 'availability':'paused', 'grades_preserved':True}
+            if rebuild:
+                from heist.infrastructure.network.cloud_init_pool import ip_pool
+                from ..images.delete_templates import delete_machine_template_vms, fetch_challenge_and_machine_templates
+                from ..images.import_templates import import_machine_templates
+
+                with service.database(actor) as db:
+                    delete_machine_template_vms(fetch_challenge_and_machine_templates(identifier, db))
+                    import_machine_templates(identifier, db, ip_pool, mark_ready=False)
+                    with db.cursor() as cursor:
+                        cursor.execute('UPDATE public.challenge_templates SET is_active=%s,ready_to_launch=TRUE '
+                                       'WHERE id=%s AND creator_id=%s AND NOT marked_for_deletion', (active,identifier,actor))
+                        if cursor.rowcount != 1:
+                            raise RuntimeError('Exercise ownership or retirement changed during its rebuild')
+                        cursor.execute("SELECT api.web_record_exercise_revision(%s,%s,'updated')", (actor,identifier))
+                result.update(availability='active' if active else 'paused', obsolete_artifact_ids=obsolete)
+            return result
     # Cached successful requests must still enforce current role and ownership.
     load(service, actor, identifier)
-    return service.journal.execute('template',identifier,'update_configuration',{'actor':actor,'expected':expected,'definition':value},change,request_id=request_id)
+    action = 'rebuild_configuration' if rebuild else 'update_configuration'
+    return service.journal.execute('template',identifier,action,{'actor':actor,'expected':expected,'definition':value},change,request_id=request_id)

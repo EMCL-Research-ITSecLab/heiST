@@ -137,9 +137,9 @@ drain and active labs to finish, then pause it. A fingerprint prevents saving
 over another administrator's change.
 
 Existing machine and flag identities are preserved. CPU, RAM, names, directory
-roles and network membership may change, but an edit cannot add or remove a VM
-or replace its OVA. Use **Clone as draft** when the machine/image set must
-change. Flags that have already been earned keep their verifier, points,
+roles and network membership may change. Use the [challenge update CLI](../operator-tools/README.md)
+to replace OVAs in place, or **Clone as draft** to change the VM set.
+Flags that have already been earned keep their verifier, points,
 student-specific setting and machine assignment. Resource edits are applied to
 new clones; existing instances are never rewritten. Publish only after a fresh
 inactive launch verifies boot, network topology, flag injection and grading.

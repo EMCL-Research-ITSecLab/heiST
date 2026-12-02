@@ -115,3 +115,45 @@ class OperatorClientTests(unittest.TestCase):
             with self.assertRaises(ValueError):request(self.client,'POST',path,json={})
         self.client.verify = False
         with self.assertRaisesRegex(ValueError, 'TLS'):request(self.client,'GET','/api/session')
+
+    def test_update_stages_an_image_then_rebuilds_before_retiring_old_images(self):
+        from tools.challenges.update_challenge import update_challenge
+
+        config = Path(self.temporary.name)/'challenge.yaml'
+        config.write_text('''ctf:
+  name: Fixture
+  description: Updated fixture
+  category: misc
+  difficulty: easy
+  vms:
+    target: {ova_name: fixture, ova_path: fixture.ova, domain_name: fixture.test}
+  subnets:
+    lab: {accessible: true, attached_vms: [target]}
+  flags:
+    first: {flag: fixture-flag, points: 10}
+''')
+        current = {'data': {'fingerprint': 'a'*64, 'retired': False, 'instances': 0, 'definition': {
+            'isActive': True, 'vms': [{'name': 'target', 'id': 42}], 'flags': [{'flag': 'fixture-flag', 'id': 43}],
+        }}, 'ovas': []}
+        module = 'tools.challenges.update_challenge'
+        with patch(module+'.request', side_effect=[current, RuntimeError('import failed')]) as api, \
+                patch(module+'.upload_ova_file', return_value=17), patch('builtins.print'):
+            with self.assertRaisesRegex(RuntimeError, 'import failed'):
+                update_challenge(self.client, 7, config)
+            self.assertEqual([call.args[1] for call in api.call_args_list], ['GET', 'POST'])
+
+        result = {'data': {'template_id': 7, 'availability': 'active', 'obsolete_artifact_ids': [11]}}
+        with patch(module+'.request', side_effect=[current, result, {'success': True}]) as api, \
+                patch(module+'.upload_ova_file', return_value=17) as upload, patch('builtins.print'):
+            update_challenge(self.client, 7, config)
+            self.assertEqual([call.args[1] for call in api.call_args_list], ['GET', 'POST', 'DELETE'])
+            self.assertEqual(api.call_args.args[2], '/api/admin/artifacts/11')
+            sent = api.call_args_list[1].kwargs['json']
+            self.assertEqual(sent['expected'], 'a'*64)
+            self.assertTrue(sent['definition']['isActive'])
+            self.assertEqual(sent['definition']['flags'][0]['id'], 43)
+            target = sent['definition']['vms'][0]
+            self.assertEqual(target['id'], 42)
+            self.assertEqual(upload.call_args.args[0], self.image)
+            self.assertEqual(upload.call_args.kwargs['target_filename'], target['ova_name']+'.ova')
+            self.assertNotEqual(target['ova_name'], 'fixture')

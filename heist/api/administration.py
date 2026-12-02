@@ -55,9 +55,11 @@ def blueprint(factory):
         return run(lambda service,data:service.exercise_definition(identifier(data.get('actor_id')),identifier(data.get('template_id'))))
 
     @routes.post('/admin/challenges/configuration')
+    @routes.post('/admin/challenges/rebuild')
     def change_configuration():
         return run(lambda service,data:service.update_exercise_definition(identifier(data.get('actor_id')),identifier(data.get('template_id')),
-            data.get('definition'),fingerprint(data),request_id=Journal.request_id(request.headers.get('Idempotency-Key'))))
+            data.get('definition'),fingerprint(data),rebuild=request.path.endswith('/rebuild'),
+            request_id=Journal.request_id(request.headers.get('Idempotency-Key'))))
 
     @routes.post('/admin/pools/manage')
     def pool():

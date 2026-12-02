@@ -141,10 +141,9 @@ def update_challenge(identifier):
     repo = repository()
     if parsed['name'].casefold() != value['name'].casefold() and repo.scalar('count_user_challenges_with_same_name', parsed['name'], user['id']):
         raise ApiError('You already have an exercise with this name', 409)
-    state = repo.call('web_template_state', value['id'], one=True)
-    if parsed['is_active'] and (not state or not state['ready']):
-        raise ApiError('Confirm machine import readiness before publishing this exercise', 409)
     with repo.transaction():
+        if parsed['is_active'] and not repo.scalar('web_lock_template_readiness', value['id']):
+            raise ApiError('Confirm machine import readiness before publishing this exercise', 409)
         repo.call('web_record_exercise_revision',user['id'],value['id'],'revision_saved')
         repo.call('update_challenge_template', value['id'], parsed['name'], parsed['description'], parsed['category'], parsed['difficulty'],
                   parsed['hint'], parsed['solution'], parsed['is_active'])
@@ -156,10 +155,9 @@ def update_challenge(identifier):
 def restore(identifier):
     user = require_admin()
     value = owned_template(user, identifier)
-    state = repository().call('web_template_state', value['id'], one=True)
-    if not state or not state['ready']:
-        raise ApiError('Machine templates need reconciliation before this exercise can be restored', 409)
     with repository().transaction():
+        if not repository().scalar('web_lock_template_readiness', value['id']):
+            raise ApiError('Machine templates need reconciliation before this exercise can be restored', 409)
         repository().call('web_record_exercise_revision',user['id'],value['id'],'revision_saved')
         repository().call('restore_challenge_template', value['id'])
         repository().call('web_record_exercise_revision',user['id'],value['id'],'restored')
@@ -252,3 +250,14 @@ def configuration(identifier):
         return result
     submitted=body()
     return internal().request('admin_configuration_change',{**arguments,'definition':submitted.get('definition'),'expected':submitted.get('expected')})
+
+
+@blueprint.post('/admin/challenges/<identifier>/rebuild')
+def rebuild(identifier):
+    user = require_admin()
+    value = owned_template(user, identifier)
+    submitted = body()
+    return internal().request('admin_configuration_rebuild', {
+        'actor_id': user['id'], 'template_id': value['id'],
+        'definition': submitted.get('definition'), 'expected': submitted.get('expected'),
+    })

@@ -29,7 +29,7 @@ _WINDOWS_SETUP_FLAG = r"C:\ProgramData\WazuhSetup\wazuh-setup-complete.flag"
 
 _DNS_SERVERS = ("8.8.8.8", "1.1.1.1")
 
-def import_machine_templates(challenge_template_id, db_conn, ip_pool):
+def import_machine_templates(challenge_template_id, db_conn, ip_pool, *, mark_ready=True):
     """
     Import a machine template from a disk image file and associate it with a challenge.
     """
@@ -58,8 +58,9 @@ def import_machine_templates(challenge_template_id, db_conn, ip_pool):
         print(f"[Info] Converting machine template VMs to Proxmox templates", flush=True)
         convert_machine_template_vms_to_templates(challenge_template)
 
-        print(f"[Info] Marking challenge template {challenge_template_id} as ready", flush=True)
-        mark_challenge_template_as_ready(challenge_template, db_conn)
+        if mark_ready:
+            print(f"[Info] Marking challenge template {challenge_template_id} as ready", flush=True)
+            mark_challenge_template_as_ready(challenge_template, db_conn)
 
         elapsed_time = time.time() - start_time
         print(f"[Info] Machine template import completed successfully in {elapsed_time:.2f}s", flush=True)

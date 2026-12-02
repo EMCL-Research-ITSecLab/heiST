@@ -53,9 +53,9 @@ class Administration:
         from .challenges.editing import load
         return load(self,actor,template)
 
-    def update_exercise_definition(self,actor,template,value,expected,*,request_id=None):
+    def update_exercise_definition(self,actor,template,value,expected,*,rebuild=False,request_id=None):
         from .challenges.editing import update
-        return update(self,actor,template,value,expected,request_id=request_id)
+        return update(self,actor,template,value,expected,rebuild=rebuild,request_id=request_id)
 
     def pool_policy(self,actor,template):
         with self.database(actor) as db,db.cursor(cursor_factory=RealDictCursor) as cursor:

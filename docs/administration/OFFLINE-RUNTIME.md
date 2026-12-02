@@ -25,6 +25,31 @@ prints the source commit and artifact SHA256; retain both with the release.
 Dependency pins and wheel hashes must be reviewed as release input. Bundle
 checksums bind contents to the artifact, not to a publisher signature.
 
+For a new schema-3 release, prepare the manifest and package versions from the
+repository root. Set `PROD_COMMIT` to the fetched full SHA currently installed
+in production. The manifest retains the published migration chain and appends
+new SQL migrations in order.
+
+```sh
+python3 -m tools.build.release prepare --base-version 0.4.0-rc.5 \
+  --version 0.4.0-rc.6 --from-commit "$PROD_COMMIT"
+```
+
+Review and commit the complete release, then build from that clean checkout.
+Supply a local cache containing the reviewed pinned wheels. Repeat
+`--wheel-source` to combine caches. The builder verifies wheel metadata, ignores
+unrelated packages, and reports missing pins or conflicting wheels.
+
+```sh
+python3 -m tools.build.release build --version 0.4.0-rc.6 \
+  --wheel-source "$WHEELHOUSE" --output "$HOME/heist-release-0.4.0-rc.6"
+```
+
+The output contains the frontend bundle, browser runtime, and `build.json` with
+the source commit and checksums. Production apply also requires its separate
+acceptance receipt. To assemble only the pinned wheels, use `wheelhouse` with
+the same `--wheel-source` and a new `--output` directory.
+
 Schema-3 release planning compares every bundled Python source byte and the
 requirements with the target's immutable Git objects, requires the matching
 standalone UI bundle and pins both full artifact hashes. The CLI accepts

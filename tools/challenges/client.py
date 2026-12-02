@@ -3,6 +3,13 @@ from urllib.parse import urlsplit
 import re
 
 
+class BrowserAPIError(RuntimeError):
+    def __init__(self, status, message):
+        super().__init__(f'Browser API returned HTTP {status}: {message}; inspect the existing operation before retrying')
+        self.status = status
+        self.message = message
+
+
 def origin(value):
     if not isinstance(value, str) or any(ord(character) <= 32 for character in value):
         raise ValueError('HEIST_URL must be a plain HTTPS origin')
@@ -28,7 +35,7 @@ def request(session, method, path, *, timeout=(10, 30), **kwargs):
     if not 200 <= response.status_code < 300:
         message = value.get('message', '') if isinstance(value, dict) else ''
         message = ''.join(character for character in str(message)[:512] if ord(character) >= 32)
-        raise RuntimeError(f'Browser API returned HTTP {response.status_code}: {message}; inspect the existing operation before retrying')
+        raise BrowserAPIError(response.status_code, message)
     if value is None:
         raise RuntimeError('Browser API returned an invalid JSON response')
     if not isinstance(value, dict) or value.get('success') is not True:

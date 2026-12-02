@@ -1,11 +1,14 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from tools.build.release import migration_chain, prepare, wheelhouse
+from tools.build.release_remote import ARTIFACTS, PREFLIGHT, copy_release, read_receipt, remote_action
 
 
 class ReleaseBuilderTests(unittest.TestCase):
@@ -80,3 +83,71 @@ class ReleaseBuilderTests(unittest.TestCase):
         self.assertEqual({path.name for path in output.iterdir()}, {pip.name, gunicorn.name})
         with self.assertRaises(FileExistsError):
             wheelhouse(self.root, [gunicorn.parent, pip.parent], output)
+
+    def test_copy_bundles_recorded_commit_and_rejects_damaged_artifacts(self):
+        version = '0.4.0-rc.6'
+        manifest = f'releases/{version}.json'
+        self.write(f'source/{manifest}', '{}')
+        source = self.root / 'source'
+
+        def git(*args):
+            return subprocess.check_output(['git', '-C', str(source), *args], text=True).strip()
+
+        git('init', '-q')
+        git('add', '.')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Built release')
+        target = git('rev-parse', 'HEAD')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Later change')
+        for name in ARTIFACTS:
+            self.write(f'build/{name}', name)
+        self.write('build/build.json', json.dumps({'version': version, 'source_commit': target, 'manifest': manifest,
+                   'manifest_sha256': sha256(b'{}').hexdigest(), 'artifacts': {name: sha256(name.encode()).hexdigest()
+                                                                           for name in ARTIFACTS}}))
+        output = self.root / 'build'
+        receipt = read_receipt(output)
+        destination = self.root / 'remote'
+        with patch('tools.build.release_remote.SSH') as transport:
+            transport.return_value.run.side_effect = lambda command, **options: subprocess.run(
+                command, stdin=options['stdin'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            copy_release(source, output, receipt, transport.return_value, str(destination))
+            copy_release(source, output, receipt, transport.return_value, str(destination))
+            runner = self.root / 'runner'
+            subprocess.run(['git', 'clone', '-q', str(destination / 'source.bundle'), str(runner)], check=True)
+            head = subprocess.check_output(['git', '-C', str(runner), 'rev-parse', 'HEAD'], text=True).strip()
+            self.assertEqual(head, target)
+            self.write(f'build/{ARTIFACTS[0]}', 'damaged')
+            with self.assertRaisesRegex(ValueError, 'Artifact checksum differs'):
+                copy_release(source, output, receipt, transport.return_value, str(destination))
+            self.assertEqual(transport.return_value.run.call_count, 2)
+
+    def test_rollout_requires_explicit_apply(self):
+        from argparse import Namespace
+
+        args = Namespace(action='rollout', release_dir=self.root, remote_dir=None, host='heist-prod',
+                         remote_python='/usr/bin/python3', deployment_config='/root/deployment.json', apply=False)
+        receipt = {'version': '0.4.0-rc.6', 'manifest': 'releases/0.4.0-rc.6.json', 'source_commit': 'a' * 40}
+        with patch('tools.build.release_remote.read_receipt', return_value=receipt), \
+                patch('tools.build.release_remote.copy_release'), patch('tools.build.release_remote.preflight'), \
+                patch('tools.build.release_remote.SSH') as transport:
+            remote_action(self.root, args)
+            self.assertEqual(transport.return_value.run.call_args.args[0][-1], 'plan')
+            args.apply = True
+            remote_action(self.root, args)
+            self.assertEqual(transport.return_value.run.call_args.args[0][-1], 'apply')
+
+    def test_remote_preflight_reports_missing_config_and_undeclared_baseline(self):
+        import sys
+
+        config = self.root / 'deployment.json'
+        command = [sys.executable, '-c', PREFLIGHT, str(config), 'a' * 40, 'b' * 40]
+        missing = subprocess.run(command, capture_output=True, text=True)
+        self.assertIn('Pass --deployment-config', missing.stderr)
+        self.assertNotEqual(missing.returncode, 0)
+        self.git('init', '-q')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Installed baseline')
+        config.write_text(json.dumps({'schema': 1, 'installation': str(self.root)}))
+        wrong = subprocess.run(command, capture_output=True, text=True)
+        self.assertIn('outside the release manifest baselines', wrong.stderr)
+        self.assertNotEqual(wrong.returncode, 0)
+        declared = subprocess.run([*command[:-1], self.git('rev-parse', 'HEAD')], capture_output=True, text=True)
+        self.assertEqual(declared.returncode, 0, declared.stderr)

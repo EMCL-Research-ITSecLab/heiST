@@ -16,6 +16,7 @@ if __package__ in (None, ''):
 from heist.files import sha256
 from heist.rollout.manifest import git, revision
 from heist.runtime_bundle import MAX_BYTES, requirements, wheel_identity
+from tools.build.release_remote import ARTIFACTS, remote_action
 from tools.build.runtime import build as build_runtime
 
 VERSION = r'\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?'
@@ -150,7 +151,7 @@ def build(root, version, sources, output):
                        cwd=root, check=True)
         if revision(root, 'HEAD') != commit or git(root, 'status', '--porcelain').strip():
             raise ValueError('Source changed during the release build')
-        files = ['frontend.tar.gz', 'browser-runtime.tar.gz']
+        files = ARTIFACTS
         receipt = {'version': version, 'source_commit': commit, 'manifest': path.as_posix(),
                    'manifest_sha256': sha256(root / path), 'artifacts': {name: sha256(stage / name) for name in files}}
         (stage / 'build.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
@@ -177,6 +178,19 @@ def main(argv=None):
         command.add_argument('--output', type=Path, required=True)
         if action == 'build':
             command.add_argument('--version', required=True)
+    for action, help_text in (
+            ('copy', 'copy verified bundles and a release runner to the host'),
+            ('rollout', 'copy and plan the release over SSH'),
+            ('status', 'read the rollout launcher status over SSH')):
+        command = commands.add_parser(action, help=help_text)
+        command.add_argument('--release-dir', type=Path, required=True, help='Local directory produced by build')
+        command.add_argument('--host', default='heist-prod', help='OpenSSH host alias (default: heist-prod)')
+        command.add_argument('--remote-dir', help='Release directory on the host (default: /root/heist-VERSION)')
+        if action in ('rollout', 'status'):
+            command.add_argument('--remote-python', default='/root/heiST/.venv/bin/python')
+        if action == 'rollout':
+            command.add_argument('--deployment-config', default='/root/heist-deployment.json')
+            command.add_argument('--apply', action='store_true', help='Start the production rollout after planning')
     args = parser.parse_args(argv)
     try:
         if args.action == 'prepare':
@@ -184,10 +198,18 @@ def main(argv=None):
         elif args.action == 'wheelhouse':
             wheelhouse(ROOT, args.wheel_source, args.output)
             print(args.output.absolute())
-        else:
+        elif args.action == 'build':
             build(ROOT, args.version, args.wheel_source, args.output.resolve())
             print(args.output.absolute())
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        else:
+            remote_action(ROOT, args)
+    except subprocess.CalledProcessError as error:
+        if error.stderr:
+            parser.exit(1, error.stderr.decode(errors='replace').rstrip() + '\n')
+        parser.exit(1, f'Command exited with status {error.returncode}\n')
+    except subprocess.TimeoutExpired:
+        parser.exit(1, 'Command timed out. Check remote status before trying again.\n')
+    except (OSError, ValueError) as error:
         parser.exit(1, f'{error}\n')
     return 0
 

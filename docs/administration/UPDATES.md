@@ -1,5 +1,38 @@
 # Scheduled maintenance updates
 
+## Roll out a built release over SSH
+
+Configure the `heist-prod` host alias in `~/.ssh/config` with a root login,
+key-based authentication and a verified host key. The Proxmox host uses its
+existing reviewed `/root/heist-deployment.json` and `/root/heiST/.venv/bin/python`.
+Use `--host`, `--deployment-config` or `--remote-python` for different settings.
+The rollout command checks that configuration exists and the installed Git
+commit is declared by the release before transferring files.
+
+From the workstation, point the release tool at the artifacts produced by
+[`tools.build.release build`](OFFLINE-RUNTIME.md). It transfers the verified bundles
+and exact source commit, creates a separate runner on the host, and saves a plan.
+
+```sh
+python3 -m tools.build.release rollout --release-dir "$RELEASE_DIR"
+```
+
+Review the plan against the intended host and confirm that the configured
+acceptance receipt matches the exact target before starting scheduled maintenance.
+The `--apply` command refreshes the plan and starts the existing launcher in the
+background. Check its result using `status`.
+
+```sh
+python3 -m tools.build.release rollout --release-dir "$RELEASE_DIR" --apply
+python3 -m tools.build.release status --release-dir "$RELEASE_DIR"
+```
+
+The host stores the staged release under `/root/heist-VERSION` by default.
+Use `copy` to transfer the release without planning. An identical staged
+release can be reused. An apply request is recorded once per staged directory.
+For a failed or disconnected apply, inspect launcher status and the transaction
+journal before using the existing recovery procedure.
+
 ## Running an update with nohup
 
 The operator can start a prepared, immutable release without keeping an SSH

@@ -54,7 +54,7 @@ Use `bin/heist --help` for the explicit administrator and service commands.
 - [Backend, API and web tests](docs/testing/README.md)
 - [React UI development and static releases](docs/development/FRONTEND.md)
 - [Operator helpers](docs/operator-tools/README.md)
-- [Update wizard, migration and recovery](docs/administration/UPDATES.md)
+- [Application rollout, database migrations and recovery](docs/administration/UPDATES.md)
 
 ## Getting Started
 

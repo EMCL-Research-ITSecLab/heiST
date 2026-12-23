@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import {
@@ -78,7 +79,7 @@ export function Explore() {
             setPage(1);
           }}
         />
-        <button type="submit">{t('common.actions.search')}</button>
+        <Button type="submit">{t('common.actions.search')}</Button>
       </form>
       <ResourceState {...resource}>
         <div className="section-heading">

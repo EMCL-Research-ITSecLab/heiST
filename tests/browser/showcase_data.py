@@ -21,7 +21,7 @@ def responses():
     activity = [{'id': 1, 'title': 'Directory evidence found', 'description': 'The Glass Directory · 150 points', 'created_at': '2026-11-01T10:00:00Z', 'time_ago': 'Today'}]
     result = {
         'admin/maintenance':data({'release':{'version':'0.4.0-rc.3','commit':'651263f7096722aef978fe9b29de86f29a06e8f4'},'maintenance':False,'pending_requests':1,
-          'acceptance':{'status':'not configured'},'transactions':[{'id':'20261101-rehearsal','version':'0.4.0-rc.5','phase':'RECOVERY_REQUIRED','checkpoint_recorded':True,'committed':False}]}),
+          'transactions':[{'id':'20261101-rehearsal','version':'0.4.0-rc.5','phase':'RECOVERY_REQUIRED','checkpoint_recorded':True,'committed':False}]}),
         'admin/overview':data({'counts':{'users':42,'administrators':2,'assigned_users':5,'published':2,'machines':12,'networks':8,'allocated_ram_gb':26,'allocated_cores':20,'available_images':6},
           'host':{'status':'ready','cores':16,'cpu_percent':21.5,'memory_used_bytes':40*1024**3,'memory_total_bytes':64*1024**3,'root_used_bytes':128*1024**3,'root_total_bytes':400*1024**3},
           'lifecycle':{'READY':2,'ACTIVE':5,'EXPIRED':1},'training':{'accounts':42,'opted_out':7,'eligible':35,'capture_status':'disabled','export_status':'disabled','reason':'Capture/export and revocation acceptance are unfinished'},

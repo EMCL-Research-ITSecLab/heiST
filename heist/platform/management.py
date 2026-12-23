@@ -9,40 +9,11 @@ import re
 def maintenance(settings):
     from .operations import release_status
     root = Path(settings.get('HEIST_STATE_DIRECTORY', '/var/lib/heist'))
-    release = release_status(root)
     return {
-        'release': release,
-        'acceptance': acceptance_status(settings.get('HEIST_DEPLOYMENT_CONFIG'), release),
+        'release': release_status(root),
         'maintenance': Path(settings.get('HEIST_MAINTENANCE_FILE', '/run/heist-maintenance')).exists(),
         **transaction_history(root/'transactions'),
     }
-
-
-def acceptance_status(configured, release):
-    """Reuse rollout admission; never accept a second, weaker UI evidence format."""
-    if not configured:
-        return {'status': 'not configured'}
-    try:
-        from types import SimpleNamespace
-        from heist.rollout.config import Deployment
-        from heist.rollout.admission import read_evidence, require
-
-        path = Path(configured)
-        if not path.is_absolute() or '..' in path.parts or path.is_symlink() or path.stat().st_size > 65536:
-            raise ValueError('Invalid deployment configuration')
-        config = Deployment.load(path)
-        if not config.acceptance_receipt:
-            return {'status': 'not configured'}
-        receipt = read_evidence(config.acceptance_receipt, config.acceptance_sha256)
-        plan = SimpleNamespace(source=receipt['baseline_source'], target=receipt['source_commit'], rollback=False)
-        verified = require(config, plan)
-        return {
-            'status': 'verified receipt',
-            'target_commit': verified['source_commit'],
-            'installed_match': verified['source_commit'] == release.get('commit'),
-        }
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
-        return {'status': 'unavailable'}
 
 
 def transaction_history(directory):

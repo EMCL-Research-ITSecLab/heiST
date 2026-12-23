@@ -1,3 +1,5 @@
+import { Button } from '../../components/shadcn/primitives/button';
+import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, Card, Empty, ResourceState, Select } from '../../components/ui.tsx';
@@ -6,7 +8,14 @@ import { useResource } from '../../lib/state.tsx';
 import { Link, useRouter } from '../../lib/router.tsx';
 import { OperationHistoryPanel } from './OperationHistoryPanel.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function OperationJournalPanel() {
   const { t } = useI18n();
@@ -39,9 +48,9 @@ export function OperationJournalPanel() {
       <Card
         title={t('operations.recordedOperations')}
         action={
-          <button className="secondary small" onClick={resource.reload}>
+          <Button variant="outline" size="sm" className="secondary small" onClick={resource.reload}>
             {t('operations.refreshOperations')}
-          </button>
+          </Button>
         }
       >
         <Select
@@ -67,60 +76,52 @@ export function OperationJournalPanel() {
           {truth(data.truncated) && <p className="notice">{t('operations.registryScanLimit')}</p>}
           {jobs.controls}
           {rows(data.jobs).length ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    {['scope', 'resource', 'action', 'state', 'stage', 'started'].map((key) => (
-                      <SortableHeader key={key} {...jobs.header(key)} />
-                    ))}
-                    <th>{t('authoring.history')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.items.map((job) => (
-                    <tr key={text(job.id) || text(job.scope) + ':' + number(job.resource)}>
-                      <td>{text(job.scope)}</td>
-                      <td>{number(job.resource)}</td>
-                      <td>{text(job.action)}</td>
-                      <td>
-                        <Badge tone={job.state === 'NEEDS_REVIEW' ? 'warning' : ''}>
-                          {text(job.state)}
-                        </Badge>
-                      </td>
-                      <td>{text(job.stage, 'Not recorded').replaceAll('_', ' ')}</td>
-                      <td>{timestamp(job.started)}</td>
-                      <td>
-                        <Link
-                          href={`/operations?tab=jobs&scope=${text(job.scope)}&resource=${number(job.resource)}`}
-                        >
-                          {t('instances.inspect')}
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Grid aria-label={t('common.jobs')} sort={jobs.sort} sortBy={jobs.sortBy}>
+              <GridHeader>
+                {['scope', 'resource', 'action', 'state', 'stage', 'started'].map((key) => (
+                  <GridColumn key={key} id={key} isRowHeader={key === 'scope'} allowsSorting>
+                    {jobs.columnLabel(key)}
+                  </GridColumn>
+                ))}
+                <GridColumn id="actions">{t('authoring.history')}</GridColumn>
+              </GridHeader>
+              <GridBody>
+                {jobs.items.map((job) => (
+                  <GridRow
+                    key={text(job.id) || text(job.scope) + ':' + number(job.resource)}
+                    id={text(job.id) || text(job.scope) + ':' + number(job.resource)}
+                  >
+                    <GridCell>{text(job.scope)}</GridCell>
+                    <GridCell>{number(job.resource)}</GridCell>
+                    <GridCell>{text(job.action)}</GridCell>
+                    <GridCell>
+                      <Badge tone={job.state === 'NEEDS_REVIEW' ? 'warning' : ''}>
+                        {text(job.state)}
+                      </Badge>
+                    </GridCell>
+                    <GridCell>{text(job.stage, 'Not recorded').replaceAll('_', ' ')}</GridCell>
+                    <GridCell>{timestamp(job.started)}</GridCell>
+                    <GridCell>
+                      <Link
+                        href={`/operations?tab=jobs&scope=${text(job.scope)}&resource=${number(job.resource)}`}
+                      >
+                        {t('instances.inspect')}
+                      </Link>
+                    </GridCell>
+                  </GridRow>
+                ))}
+              </GridBody>
+            </Grid>
           ) : (
             <Empty title={t('operations.noMatchingOperations')} />
           )}
-          <div className="button-row">
-            <button className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t('operations.previousOperations')}
-            </button>
-            <span>
-              {t('common.page') + ' '}
-              {page}
-            </span>
-            <button
-              className="secondary"
-              disabled={!truth(data.has_more)}
-              onClick={() => setPage(page + 1)}
-            >
-              {t('operations.nextOperations')}
-            </button>
-          </div>
+          <Pager
+            page={page}
+            hasNext={truth(data.has_more)}
+            onPage={setPage}
+            previousLabel={t('common.pagination.previous')}
+            nextLabel={t('common.pagination.next')}
+          />
         </ResourceState>
       </Card>
       {['user', 'template', 'pool', 'artifact', 'instance'].includes(scope) && identifier > 0 && (

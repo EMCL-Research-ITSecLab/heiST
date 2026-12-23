@@ -1,6 +1,15 @@
+import { Progress } from '../../components/shadcn/primitives/progress';
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Badge,
@@ -137,7 +146,7 @@ export function Challenge() {
                   required
                   autoComplete="off"
                 />
-                <button disabled={action.busy || !flag.trim()}>{t('challenge.submitFlag')}</button>
+                <Button disabled={action.busy || !flag.trim()}>{t('challenge.submitFlag')}</Button>
               </form>
               <p className="muted">
                 {number(challenge.flags_submitted)}
@@ -145,9 +154,11 @@ export function Challenge() {
                 {number(challenge.flags_total)}
                 {' ' + t('challenge.flagsSubmitted')}
               </p>
-              <progress
-                max={number(challenge.flags_total) || 1}
-                value={number(challenge.flags_submitted)}
+              <Progress
+                aria-label={t('challenge.flagsSubmitted')}
+                value={
+                  (100 * number(challenge.flags_submitted)) / (number(challenge.flags_total) || 1)
+                }
               />
             </Card>
             {(text(challenge.hint) || rows(challenge.hints).length > 0) && (
@@ -180,30 +191,35 @@ export function Challenge() {
             <Card title={t('authoring.leaderboard')}>
               {leaderboard.controls}
               {rows(challenge.leaderboard).length ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        {['rank', 'user', 'time'].map((key) => (
-                          <SortableHeader key={key} {...leaderboard.header(key)} />
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leaderboard.items.map((entry, i) => (
-                        <tr key={i}>
-                          <td>{number(entry.rank) || i + 1}</td>
-                          <td>
-                            <Link href={'/profile/' + encodeURIComponent(text(entry.username))}>
-                              {text(entry.username)}
-                            </Link>
-                          </td>
-                          <td className="mono">{duration(entry.total_seconds)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Grid
+                  aria-label={t('authoring.leaderboard')}
+                  sort={leaderboard.sort}
+                  sortBy={leaderboard.sortBy}
+                >
+                  <GridHeader>
+                    {['rank', 'user', 'time'].map((key) => (
+                      <GridColumn key={key} id={key} isRowHeader={key === 'rank'} allowsSorting>
+                        {leaderboard.columnLabel(key)}
+                      </GridColumn>
+                    ))}
+                  </GridHeader>
+                  <GridBody>
+                    {leaderboard.items.map((entry, i) => (
+                      <GridRow
+                        key={text(entry.username, String(i))}
+                        id={text(entry.username, String(i))}
+                      >
+                        <GridCell>{number(entry.rank) || i + 1}</GridCell>
+                        <GridCell>
+                          <Link href={'/profile/' + encodeURIComponent(text(entry.username))}>
+                            {text(entry.username)}
+                          </Link>
+                        </GridCell>
+                        <GridCell className="mono">{duration(entry.total_seconds)}</GridCell>
+                      </GridRow>
+                    ))}
+                  </GridBody>
+                </Grid>
               ) : (
                 <Empty title={t('challenge.noSubmissionsYet')} />
               )}
@@ -230,7 +246,8 @@ export function Challenge() {
                       {timingReady ? duration(remaining) : 'Preparing…'}
                     </strong>
                   </div>
-                  <button
+                  <Button
+                    variant="outline"
                     className="full secondary"
                     disabled={
                       action.busy || !timingReady || number(challenge.remaining_extensions) === 0
@@ -240,14 +257,15 @@ export function Challenge() {
                     {t('challenge.extendTime')}
                     {number(challenge.remaining_extensions)}
                     {' ' + t('challenge.left')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="destructive"
                     className="full danger subtle"
                     disabled={action.busy}
                     onClick={() => setConfirm(true)}
                   >
                     {t('challenge.stopThisInstance')}
-                  </button>
+                  </Button>
                   <div className="connection-info">
                     <strong>{t('challenge.connectionDetails')}</strong>
                     {(Array.isArray(challenge.entrypoints) ? challenge.entrypoints : []).map(
@@ -259,8 +277,10 @@ export function Challenge() {
                         return (
                           <div className="connection-entry" key={i}>
                             <code>{address}</code>
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="sm"
                               className="secondary small"
                               aria-label={t(
                                 copyStatus?.index === i && !copyStatus.failed
@@ -274,7 +294,7 @@ export function Challenge() {
                               {copyStatus?.index === i && !copyStatus.failed
                                 ? t('challenge.copiedAddress')
                                 : t('challenge.copyAddress')}
-                            </button>
+                            </Button>
                           </div>
                         );
                       },
@@ -287,7 +307,7 @@ export function Challenge() {
                   </div>
                 </>
               ) : (
-                <button
+                <Button
                   className="full"
                   disabled={
                     action.busy ||
@@ -299,7 +319,7 @@ export function Challenge() {
                   {action.busy
                     ? t('challenge.environment.preparingTitle')
                     : t('challenge.environment.start')}
-                </button>
+                </Button>
               )}
               <Link className="text-link" href="/profile">
                 {t('challenge.getYourVpnConfiguration')}

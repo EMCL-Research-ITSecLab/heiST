@@ -18,6 +18,7 @@ export function monitoringView(value: unknown) {
     checks,
     checkedAt: data.checked_at,
     failed: checks.filter((check) => check.state === 'failed').length,
+    warnings: checks.filter((check) => check.state === 'warning').length,
     unverified: checks.filter((check) => check.state === 'unknown').length,
     historical: ['stale', 'unavailable'].includes(status),
   };

@@ -1,3 +1,7 @@
+import { FileField } from '../../components/shadcn/FileField.tsx';
+import { ArtifactSelect } from '../../components/shadcn/ArtifactSelect.tsx';
+import { Button } from '../../components/shadcn/primitives/button';
+import { Checkbox } from '../../components/shadcn/Controls.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -258,14 +262,14 @@ function ChallengeEditor() {
             </p>
             <p className="muted">{t('authoring.edit.drainInstructions')}</p>
             <div className="table-actions">
-              <button className="secondary" onClick={() => setPoolOpen(true)}>
+              <Button variant="outline" className="secondary" onClick={() => setPoolOpen(true)}>
                 {t('authoring.configurePool')}
-              </button>
-              <button className="secondary" onClick={resource.reload}>
+              </Button>
+              <Button variant="outline" className="secondary" onClick={resource.reload}>
                 {t('authoring.reloadConfiguration')}
-              </button>
+              </Button>
               {truth(imported.isActive) && (
-                <button
+                <Button
                   disabled={number(configuration.instances) > 0 || action.busy}
                   onClick={() =>
                     void action.run(
@@ -279,11 +283,11 @@ function ChallengeEditor() {
                   }
                 >
                   {t('authoring.pauseExercise')}
-                </button>
+                </Button>
               )}
             </div>
             {!truth(imported.isActive) && !truth(configuration.retired) && (
-              <button
+              <Button
                 disabled={action.busy || resource.loading}
                 onClick={() =>
                   void action.run(
@@ -297,16 +301,15 @@ function ChallengeEditor() {
                 }
               >
                 {t('authoring.publishSavedChallenge')}
-              </button>
+              </Button>
             )}
           </Card>
         )}
         {!editing && (
           <Card title={t('authoring.importYaml')}>
             <p className="muted">{t('authoring.import.replacementHint')}</p>
-            <Field
+            <FileField
               label={t('authoring.yamlFile')}
-              type="file"
               accept=".yaml,.yml"
               disabled={action.busy}
               onChange={(event) => {
@@ -353,10 +356,9 @@ function ChallengeEditor() {
                       options={difficulties}
                     />
                   </div>
-                  <Field
+                  <FileField
                     label={t('authoring.coverImageOptionalUpTo2Mib')}
                     name="image"
-                    type="file"
                     accept="image/png,image/jpeg,image/gif"
                   />
                   <Area
@@ -376,7 +378,9 @@ function ChallengeEditor() {
                 <Card
                   title={t('authoring.sections.machines')}
                   action={
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       className="secondary small"
                       type="button"
                       disabled={!!editing || machines.length >= 20}
@@ -396,7 +400,7 @@ function ChallengeEditor() {
                       }
                     >
                       {t('authoring.addMachine')}
-                    </button>
+                    </Button>
                   }
                 >
                   {!ovaOptions.slice(1).length && (
@@ -421,13 +425,12 @@ function ChallengeEditor() {
                           maxLength={50}
                           onChange={(e) => updateMachine(vm.key, { name: e.target.value })}
                         />
-                        <Select
+                        <ArtifactSelect
                           label={t('authoring.ovaArtifact')}
                           disabled={!!editing}
-                          required
                           value={vm.ova_name}
                           options={ovaOptions}
-                          onChange={(e) => updateMachine(vm.key, { ova_name: e.target.value })}
+                          onChange={(name) => updateMachine(vm.key, { ova_name: name })}
                         />
                         <Field
                           label={t('authoring.cpuCores')}
@@ -462,7 +465,9 @@ function ChallengeEditor() {
                           onChange={(e) => updateMachine(vm.key, { ad_role: e.target.value })}
                         />
                       </div>
-                      <button
+                      <Button
+                        variant="destructive"
+                        size="sm"
                         className="danger subtle small"
                         type="button"
                         disabled={!!editing}
@@ -484,7 +489,7 @@ function ChallengeEditor() {
                         }}
                       >
                         {t('authoring.removeMachine')}
-                      </button>
+                      </Button>
                     </fieldset>
                   ))}
                   {!machines.length && (
@@ -496,7 +501,9 @@ function ChallengeEditor() {
                 <Card
                   title={t('authoring.sections.networks')}
                   action={
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       className="secondary small"
                       type="button"
                       disabled={networks.length >= 10}
@@ -508,7 +515,7 @@ function ChallengeEditor() {
                       }
                     >
                       {t('authoring.addNetwork')}
-                    </button>
+                    </Button>
                   }
                 >
                   {networks.map((network, index) => (
@@ -527,8 +534,7 @@ function ChallengeEditor() {
                       />
                       <div className="button-row">
                         <label className="check">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={network.accessible}
                             onChange={(e) =>
                               updateNetwork(network.key, { accessible: e.target.checked })
@@ -537,8 +543,7 @@ function ChallengeEditor() {
                           {t('authoring.studentAccessible')}
                         </label>
                         <label className="check">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={network.dmz}
                             onChange={(e) => updateNetwork(network.key, { dmz: e.target.checked })}
                           />
@@ -549,8 +554,7 @@ function ChallengeEditor() {
                       <div className="checkbox-grid">
                         {machines.map((vm) => (
                           <label className="check" key={vm.key}>
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={network.machines.includes(vm.key)}
                               onChange={(e) =>
                                 updateNetwork(network.key, {
@@ -564,15 +568,17 @@ function ChallengeEditor() {
                           </label>
                         ))}
                       </div>
-                      <button
+                      <Button
                         type="button"
+                        variant="destructive"
+                        size="sm"
                         className="danger subtle small"
                         onClick={() =>
                           setNetworks((items) => items.filter((item) => item.key !== network.key))
                         }
                       >
                         {t('authoring.removeNetwork')}
-                      </button>
+                      </Button>
                     </fieldset>
                   ))}
                   {!networks.length && (
@@ -584,7 +590,9 @@ function ChallengeEditor() {
                 <Card
                   title={t('authoring.sections.flags')}
                   action={
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       className="secondary small"
                       type="button"
                       disabled={flags.length >= 20}
@@ -608,7 +616,7 @@ function ChallengeEditor() {
                       }
                     >
                       {t('authoring.addFlag')}
-                    </button>
+                    </Button>
                   }
                 >
                   {flags.map((flag, index) => (
@@ -656,8 +664,7 @@ function ChallengeEditor() {
                         />
                       </div>
                       <label className="check">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={flag.user_specific}
                           onChange={(e) =>
                             updateFlag(flag.key, { user_specific: e.target.checked })
@@ -665,15 +672,17 @@ function ChallengeEditor() {
                         />
                         {t('authoring.generateAStudentSpecificFlag')}
                       </label>
-                      <button
+                      <Button
                         type="button"
+                        variant="destructive"
+                        size="sm"
                         className="danger subtle small"
                         onClick={() =>
                           setFlags((items) => items.filter((item) => item.key !== flag.key))
                         }
                       >
                         {t('authoring.removeFlag')}
-                      </button>
+                      </Button>
                     </fieldset>
                   ))}
                   {!flags.length && (
@@ -685,7 +694,9 @@ function ChallengeEditor() {
                 <Card
                   title={t('authoring.sections.hints')}
                   action={
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       className="secondary small"
                       type="button"
                       disabled={hints.length >= 10}
@@ -697,7 +708,7 @@ function ChallengeEditor() {
                       }
                     >
                       {t('authoring.addHint')}
-                    </button>
+                    </Button>
                   }
                 >
                   {hints.map((hint, index) => (
@@ -723,15 +734,17 @@ function ChallengeEditor() {
                           updateHint(hint.key, { unlock_points: number(e.target.value) })
                         }
                       />
-                      <button
+                      <Button
                         type="button"
+                        variant="destructive"
+                        size="sm"
                         className="danger subtle small"
                         onClick={() =>
                           setHints((items) => items.filter((item) => item.key !== hint.key))
                         }
                       >
                         {t('authoring.removeHint')}
-                      </button>
+                      </Button>
                     </fieldset>
                   ))}
                   {!hints.length && (
@@ -754,8 +767,7 @@ function ChallengeEditor() {
                     />
                   </div>
                   <label className="check">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       disabled={!!editing}
                       name="isActive"
                       defaultChecked={truth(imported.isActive)}
@@ -765,13 +777,13 @@ function ChallengeEditor() {
                   <p className="muted">
                     {editing ? t('authoring.edit.publishHint') : t('authoring.create.draftHint')}
                   </p>
-                  <button className="full" type="submit" disabled={action.busy}>
+                  <Button className="full" type="submit" disabled={action.busy}>
                     {action.busy
                       ? t('common.saving')
                       : editing
                         ? t('common.saveConfiguration')
                         : t('common.createChallenge')}
-                  </button>
+                  </Button>
                   {action.busy && (
                     <p role="status">
                       {editing

@@ -1,3 +1,5 @@
+import { Button } from '../../components/shadcn/primitives/button';
+import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Card, ResourceState } from '../../components/ui.tsx';
@@ -5,7 +7,14 @@ import { timestamp, number, payload, rows, text, truth } from '../../lib/data.ts
 import { Link } from '../../lib/router.tsx';
 import { useResource } from '../../lib/state.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function AdministratorAuditPanel() {
   const { t } = useI18n();
@@ -36,57 +45,50 @@ export function AdministratorAuditPanel() {
     <Card
       title={t('audit.exerciseAdministrationAudit')}
       action={
-        <button className="secondary small" onClick={resource.reload}>
+        <Button variant="outline" size="sm" className="secondary small" onClick={resource.reload}>
           {t('audit.refreshAudit')}
-        </button>
+        </Button>
       }
     >
       <p className="muted">{t('audit.retentionExplanation')}</p>
       <ResourceState {...resource}>
         {events.controls}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {['time', 'actor', 'action', 'exercise', 'revision'].map((key) => (
-                  <SortableHeader key={key} {...events.header(key)} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {events.items.map((event) => (
-                <tr key={number(event.id)}>
-                  <td>{timestamp(event.recorded_at)}</td>
-                  <td>{text(event.actor, 'Deleted account')}</td>
-                  <td>{text(event.action)}</td>
-                  <td>
-                    <Link href={'/manage-ctf?exercise=' + number(event.resource_id)}>
-                      #{number(event.resource_id)}
-                    </Link>
-                  </td>
-                  <td>{event.revision_id ? '#' + number(event.revision_id) : 'None'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Grid
+          aria-label={t('audit.exerciseAdministrationAudit')}
+          sort={events.sort}
+          sortBy={events.sortBy}
+        >
+          <GridHeader>
+            {['time', 'actor', 'action', 'exercise', 'revision'].map((key) => (
+              <GridColumn key={key} id={key} isRowHeader={key === 'time'} allowsSorting>
+                {events.columnLabel(key)}
+              </GridColumn>
+            ))}
+          </GridHeader>
+          <GridBody>
+            {events.items.map((event) => (
+              <GridRow key={number(event.id)} id={number(event.id)}>
+                <GridCell>{timestamp(event.recorded_at)}</GridCell>
+                <GridCell>{text(event.actor, 'Deleted account')}</GridCell>
+                <GridCell>{text(event.action)}</GridCell>
+                <GridCell>
+                  <Link href={'/manage-ctf?exercise=' + number(event.resource_id)}>
+                    #{number(event.resource_id)}
+                  </Link>
+                </GridCell>
+                <GridCell>{event.revision_id ? '#' + number(event.revision_id) : 'None'}</GridCell>
+              </GridRow>
+            ))}
+          </GridBody>
+        </Grid>
         {!rows(data.events).length && <p>{t('audit.emptyEvents')}</p>}
-        <div className="button-row">
-          <button className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            {t('audit.previousAuditPage')}
-          </button>
-          <span>
-            {t('common.page') + ' '}
-            {page}
-          </span>
-          <button
-            className="secondary"
-            disabled={!truth(data.has_more)}
-            onClick={() => setPage(page + 1)}
-          >
-            {t('audit.nextAuditPage')}
-          </button>
-        </div>
+        <Pager
+          page={page}
+          hasNext={truth(data.has_more)}
+          onPage={setPage}
+          previousLabel={t('audit.previousAuditPage')}
+          nextLabel={t('audit.nextAuditPage')}
+        />
       </ResourceState>
     </Card>
   );

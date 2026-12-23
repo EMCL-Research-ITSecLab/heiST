@@ -125,5 +125,7 @@ class BrowserFixture(unittest.TestCase):
 
     def visit(self, path):
         self.page.goto(self.origin + path)
-        self.page.get_by_role('main').get_by_role('heading').first.wait_for()
+        main_heading = self.page.get_by_role('main').get_by_role('heading').first
+        # A modal opened by a deep link hides the background from assistive technology.
+        main_heading.or_(self.page.get_by_role('dialog')).first.wait_for()
 

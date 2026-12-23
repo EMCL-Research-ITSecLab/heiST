@@ -107,13 +107,13 @@ class BrowserTests(BrowserFixture):
         self.visit('/operations?tab=health')
         self.assertFalse(any(endpoint=='admin/monitoring/activity' for _,endpoint,_ in self.requests))
         self.page.get_by_role('button',name='Load activity',exact=True).click()
-        table=self.page.get_by_role('table',name='Recent command and process events');table.wait_for()
+        table=self.page.get_by_role('grid',name='Recent command and process events');table.wait_for()
         self.assertIn('<img',table.inner_text())
         self.assertIsNone(self.page.evaluate('window.injected'))
         self.assertEqual(table.locator('img').count(),0)
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),320)
         self.page.get_by_role('button',name='Hide activity',exact=True).click()
-        self.assertEqual(self.page.get_by_role('table',name='Recent command and process events').count(),0)
+        self.assertEqual(self.page.get_by_role('grid',name='Recent command and process events').count(),0)
         self.assertEqual(self.mutations,[])
 
     def test_instance_activity_is_scoped_and_zero_events_are_not_coverage(self):
@@ -135,7 +135,7 @@ class BrowserTests(BrowserFixture):
         self.visit('/manage-instances')
         self.page.get_by_role('button',name='Inspect',exact=True).first.click()
         panel=self.page.get_by_role('region',name='Challenge monitoring',exact=True)
-        panel.get_by_role('table',name='Challenge monitoring agents').wait_for()
+        panel.get_by_role('grid',name='Challenge monitoring agents').wait_for()
         self.assertIn('Active',panel.inner_text())
         self.assertIn('Disconnected',panel.inner_text())
         self.assertIn('remain unverified',panel.inner_text())
@@ -144,17 +144,20 @@ class BrowserTests(BrowserFixture):
     def test_monitoring_failures_and_stale_evidence_are_visible(self):
         self.role = 'admin'
         monitoring = {
-            'status': 'stale', 'checked_at': '2026-11-01T10:00:00Z', 'checks': [
+            'status': 'failed', 'checked_at': '2026-11-01T10:00:00Z', 'checks': [
                 {'id': 'host.sensor.dmz', 'label': 'DMZ sensor', 'state': 'failed', 'summary': 'Required sensor stopped'},
                 {'id': 'monitoring.delivery', 'label': 'Event delivery', 'state': 'unknown', 'summary': 'Canary not verified'},
             ]}
         self.responses['admin/operations'] = {'success': True, 'data': {'monitoring': monitoring}}
         self.visit('/operations?tab=health')
         panel = self.page.get_by_role('region', name='Platform monitoring', exact=True)
-        self.assertIn('Current health is unavailable', panel.inner_text())
-        self.assertIn('Failed checks: 1', panel.inner_text())
+        self.assertEqual(panel.locator('dl div').first.inner_text(), 'Failed\n1')
+        monitoring['status'] = 'stale'
+        self.visit('/operations?tab=health')
+        panel.get_by_role('alert').get_by_text('Current health is unavailable', exact=False).wait_for()
+        self.assertEqual(panel.locator('dl').count(), 0)
         self.assertIn('Required sensor stopped', panel.inner_text())
-        self.assertTrue(panel.get_by_role('table', name='Platform monitoring checks').is_visible())
+        self.assertTrue(panel.get_by_role('grid', name='Platform monitoring checks').is_visible())
         self.assertEqual(self.mutations, [])
 
     def test_all_public_and_administrator_pages_render_without_runtime_errors(self):
@@ -221,7 +224,8 @@ class BrowserTests(BrowserFixture):
         self.page.get_by_role('button', name='Add machine').click()
         machine = self.page.get_by_role('group', name='Machine 1', exact=True)
         machine.get_by_label('Machine name').fill('gateway')
-        machine.get_by_label('OVA artifact').select_option('fixture.ova')
+        machine.get_by_role('combobox', name='OVA artifact').fill('fixture')
+        self.page.get_by_role('option', name='fixture.ova', exact=True).click()
         machine.get_by_label('Domain name').fill('gateway.lab')
         self.page.get_by_role('button', name='Add network').click()
         network = self.page.get_by_role('group', name='Network 1', exact=True)
@@ -251,6 +255,32 @@ class BrowserTests(BrowserFixture):
         self.assertIn('\"dmz\":true',body)
         self.assertIn('\"accessible\":false',body)
         self.assertEqual(headers['x-csrf-token'], 'a'*64)
+
+    def test_account_menu_supports_keyboard_profile_navigation(self):
+        self.role = 'admin'
+        self.visit('/dashboard')
+        self.page.get_by_role('button', name='Account menu', exact=True).press('Enter')
+        profile = self.page.get_by_role('menuitem', name='Profile', exact=True)
+        profile.wait_for()
+        profile.press('Enter')
+        self.page.wait_for_url('**/profile')
+        self.page.get_by_role('menu').wait_for(state='hidden')
+        self.assertEqual(self.mutations, [])
+
+    def test_artifact_file_drop_selects_a_file_without_uploading(self):
+        self.role = 'admin'
+        self.visit('/upload-diskfile')
+        picker = self.page.locator('.file-drop').filter(has=self.page.locator('input[accept=".ova"]'))
+        transfer = self.page.evaluate_handle('''() => {
+            const transfer = new DataTransfer();
+            transfer.items.add(new File(['fixture'], 'dropped.ova'));
+            return transfer;
+        }''')
+        picker.dispatch_event('dragover', {'dataTransfer': transfer})
+        picker.dispatch_event('drop', {'dataTransfer': transfer})
+        self.assertIn('dropped.ova', self.page.get_by_role('main').inner_text())
+        self.assertTrue(self.page.get_by_role('button', name='Upload artifact').is_enabled())
+        self.assertEqual(self.mutations, [])
 
     def test_chunked_artifact_upload_finalizes_after_all_chunks(self):
         self.role = 'admin'

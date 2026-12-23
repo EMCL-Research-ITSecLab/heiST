@@ -43,8 +43,6 @@ class Deployment:
     reviewed_source_files: dict[str,str] = field(default_factory=dict)
     reviewed_source_commit: str | None = None
     reviewed_web_files: dict[str,str] = field(default_factory=dict)
-    acceptance_receipt: str | None = None
-    acceptance_sha256: str | None = None
     backup_challenge_templates: bool = True
     reviewed_browser_baseline: dict[str,str] = field(default_factory=dict)
 
@@ -66,13 +64,6 @@ class Deployment:
         if bool(self.reviewed_source_files or self.reviewed_web_files)!=(self.reviewed_source_commit is not None) or (
                 self.reviewed_source_commit is not None and re.fullmatch('[a-f0-9]{40}',self.reviewed_source_commit) is None):
             raise ValueError('Bind reviewed source files to their full original commit')
-        if (self.acceptance_receipt is None)!=(self.acceptance_sha256 is None):
-            raise ValueError('Declare the acceptance receipt and its SHA256 together')
-        if self.acceptance_receipt is not None:
-            path=Path(self.acceptance_receipt)
-            if (not path.is_absolute() or '..' in path.parts or str(path)!=self.acceptance_receipt
-                    or re.fullmatch('[a-f0-9]{64}',self.acceptance_sha256 or '') is None):
-                raise ValueError('Declare a normalized acceptance path and exact SHA256')
         for name in ('installation','state_directory','backup_directory','backend_env','api_certificate','web_root','web_certificate'):
             path=Path(getattr(self,name))
             if not path.is_absolute() or '..' in path.parts or '\n' in str(path):
@@ -105,6 +96,9 @@ class Deployment:
         data=json.loads(Path(path).read_text())
         if data.pop('schema',None)!=1:
             raise ValueError('Unknown deployment configuration schema')
+        # Existing deployment files may still contain retired receipt settings.
+        data.pop('acceptance_receipt', None)
+        data.pop('acceptance_sha256', None)
         data['vms']=tuple(VM(**item) for item in data['vms'])
         data['monitoring_checks']=tuple(tuple(command) for command in data['monitoring_checks'])
         return cls(**data)

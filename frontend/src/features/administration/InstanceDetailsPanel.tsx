@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { Badge, Card, ResourceState } from '../../components/ui.tsx';
 import { NetworkPreview } from '../../components/NetworkPreview.tsx';
@@ -9,7 +10,14 @@ import { ActivityPanel } from './ActivityPanel.tsx';
 import { OperationHistoryPanel } from './OperationHistoryPanel.tsx';
 import { managedActionLabels, type ActionSelection } from './InstanceActionDialog.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function InstanceDetailsPanel({
   identifier,
@@ -48,12 +56,12 @@ export function InstanceDetailsPanel({
       title={t('instances.details.title', { id: identifier })}
       action={
         <div className="button-row">
-          <button className="secondary small" onClick={resource.reload}>
+          <Button variant="outline" size="sm" className="secondary small" onClick={resource.reload}>
             {t('instances.refreshDetails')}
-          </button>
-          <button className="secondary small" onClick={onClose}>
+          </Button>
+          <Button variant="outline" size="sm" className="secondary small" onClick={onClose}>
             {t('instances.closeDetails')}
-          </button>
+          </Button>
         </div>
       }
     >
@@ -81,58 +89,62 @@ export function InstanceDetailsPanel({
         </dl>
         <h3>{t('instances.virtualMachines')}</h3>
         {machineTable.controls}
-        <div className="table-wrap">
-          <table aria-label={t('instances.instanceVirtualMachines')}>
-            <thead>
-              <tr>
-                {['vm', 'state', 'resources'].map((key) => (
-                  <SortableHeader key={key} {...machineTable.header(key)} />
-                ))}
-                <th>{t('common.labels.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {machineTable.items.map((vm) => (
-                <tr key={number(vm.id)}>
-                  <td>
-                    {text(vm.name)}{' '}
-                    <small>
-                      #{number(vm.id)} · {text(vm.ad_role)}
-                    </small>
-                  </td>
-                  <td>
-                    <Badge>{text(vm.status)}</Badge>
-                  </td>
-                  <td>
-                    {number(vm.cores)}
-                    {' ' + t('authoring.vcpu') + ' '}
-                    {number(vm.ram_gb)}
-                    {' ' + t('instances.gibRam')}
-                  </td>
-                  <td>
-                    <div className="button-row">
-                      {(['start', 'shutdown', 'reboot'] as const).map((kind) => (
-                        <button
-                          key={kind}
-                          className="secondary small"
-                          disabled={
-                            !controlsAllowed ||
-                            (kind === 'start' ? vm.status !== 'stopped' : vm.status !== 'running')
-                          }
-                          onClick={() =>
-                            onAction({ instance: identifier, kind, machineId: number(vm.id) })
-                          }
-                        >
-                          {t(managedActionLabels[kind])}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Grid
+          aria-label={t('instances.instanceVirtualMachines')}
+          sort={machineTable.sort}
+          sortBy={machineTable.sortBy}
+        >
+          <GridHeader>
+            {['vm', 'state', 'resources'].map((key) => (
+              <GridColumn key={key} id={key} isRowHeader={key === 'vm'} allowsSorting>
+                {machineTable.columnLabel(key)}
+              </GridColumn>
+            ))}
+            <GridColumn id="actions">{t('common.labels.actions')}</GridColumn>
+          </GridHeader>
+          <GridBody>
+            {machineTable.items.map((vm) => (
+              <GridRow key={number(vm.id)} id={number(vm.id)}>
+                <GridCell>
+                  {text(vm.name)}{' '}
+                  <small>
+                    #{number(vm.id)} · {text(vm.ad_role)}
+                  </small>
+                </GridCell>
+                <GridCell>
+                  <Badge>{text(vm.status)}</Badge>
+                </GridCell>
+                <GridCell>
+                  {number(vm.cores)}
+                  {' ' + t('authoring.vcpu') + ' '}
+                  {number(vm.ram_gb)}
+                  {' ' + t('instances.gibRam')}
+                </GridCell>
+                <GridCell>
+                  <div className="button-row">
+                    {(['start', 'shutdown', 'reboot'] as const).map((kind) => (
+                      <Button
+                        key={kind}
+                        variant="outline"
+                        size="sm"
+                        className="secondary small"
+                        disabled={
+                          !controlsAllowed ||
+                          (kind === 'start' ? vm.status !== 'stopped' : vm.status !== 'running')
+                        }
+                        onClick={() =>
+                          onAction({ instance: identifier, kind, machineId: number(vm.id) })
+                        }
+                      >
+                        {t(managedActionLabels[kind])}
+                      </Button>
+                    ))}
+                  </div>
+                </GridCell>
+              </GridRow>
+            ))}
+          </GridBody>
+        </Grid>
         <div className="instance-network-preview">
           <NetworkPreview
             machines={machines.map((vm) => ({ key: String(vm.id), name: text(vm.name) }))}
@@ -150,29 +162,31 @@ export function InstanceDetailsPanel({
         <details>
           <summary>{t('instances.networkAddresses')}</summary>
           {addresses.controls}
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  {['vm', 'network', 'address', 'mac'].map((key) => (
-                    <SortableHeader key={key} {...addresses.header(key)} />
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {addresses.items.map((connection, index) => (
-                  <tr key={index}>
-                    <td>{number(connection.machine_id)}</td>
-                    <td>{number(connection.network_id)}</td>
-                    <td>{text(connection.address)}</td>
-                    <td>{text(connection.mac)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Grid
+            aria-label={t('instances.networkAddresses')}
+            sort={addresses.sort}
+            sortBy={addresses.sortBy}
+          >
+            <GridHeader>
+              {['vm', 'network', 'address', 'mac'].map((key) => (
+                <GridColumn key={key} id={key} isRowHeader={key === 'vm'} allowsSorting>
+                  {addresses.columnLabel(key)}
+                </GridColumn>
+              ))}
+            </GridHeader>
+            <GridBody>
+              {addresses.items.map((connection, index) => (
+                <GridRow key={index} id={index}>
+                  <GridCell>{number(connection.machine_id)}</GridCell>
+                  <GridCell>{number(connection.network_id)}</GridCell>
+                  <GridCell>{text(connection.address)}</GridCell>
+                  <GridCell>{text(connection.mac)}</GridCell>
+                </GridRow>
+              ))}
+            </GridBody>
+          </Grid>
         </details>
-        <InstanceMonitoringPanel value={data.monitoring} />
+        <InstanceMonitoringPanel value={data.monitoring} networks={data.networks} />
         <ActivityPanel instanceId={identifier} />
         <h3>{t('instances.latestOperation')}</h3>
         {Boolean(operation.state) && (

@@ -1,8 +1,26 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
+@utility transition-inherit-all {
+  transition-property: inherit;
+  transition-duration: inherit;
+  transition-timing-function: inherit;
+}
+
 /* Keep the existing theme variables as the single source for both themes. */
 @theme inline {
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-primary: var(--blue);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--subtle);
+  --color-secondary-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-accent-foreground: var(--on-accent);
+  --color-destructive: var(--red);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--focus);
   --font-sans: var(--sans);
   --font-mono: var(--mono);
   --color-canvas: var(--canvas);
@@ -73,7 +91,7 @@ a:hover {
   text-decoration: underline;
 }
 
-button,
+button:where(:not([data-slot='button'])),
 .button {
   @apply inline-flex items-center justify-center gap-3 rounded-lg border border-transparent bg-accent px-[17px] py-[11px] text-on-accent no-underline cursor-pointer;
   font-weight: 650;
@@ -83,7 +101,7 @@ button,
     transform 0.15s;
 }
 
-button:hover:not(:disabled),
+button:where(:not([data-slot='button'])):hover:not(:disabled),
 .button:hover {
   background: var(--blue-hover);
   text-decoration: none;
@@ -248,31 +266,40 @@ code {
   margin: 26px 10px 12px;
 }
 
-.sidebar nav > a {
-  @apply flex items-center gap-3 whitespace-nowrap rounded-[7px] px-[13px] py-[11px] text-xs;
-  color: #acbacd;
-  margin: 3px 0;
+.heist-nav-link {
+  @apply relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold no-underline outline-focus;
 }
 
-.sidebar nav > a:hover {
-  background: #1c2a3c;
-  color: #fff;
+.heist-nav-link:hover {
   text-decoration: none;
 }
 
-.sidebar nav > a.active {
+.heist-nav-link:focus-visible {
+  @apply z-10 outline-2 outline-offset-2;
+}
+
+.sidebar .heist-nav-link {
+  color: #acbacd;
+  background: transparent;
+  margin-block: 3px;
+}
+
+.sidebar .heist-nav-link > span:not(.heist-nav-icon) {
+  color: inherit;
+}
+
+.sidebar .heist-nav-link:hover,
+.sidebar .heist-nav-link[aria-current='page'] {
   background: #253b53;
   color: #fff;
 }
 
-.sidebar nav > a span {
-  font-size: 17px;
-  min-width: 18px;
-  text-align: center;
+.heist-nav-icon {
+  @apply w-5 shrink-0 text-center text-base;
   color: #8fa5c0;
 }
 
-.sidebar nav > a.active span {
+.sidebar .heist-nav-link[aria-current='page'] .heist-nav-icon {
   color: #87e0d2;
 }
 
@@ -308,23 +335,8 @@ code {
 
 .topbar {
   height: 79px;
-  @apply flex items-center justify-between gap-4 border-b border-line bg-surface;
+  @apply flex items-center justify-between gap-4 border-b border-line bg-surface shadow-xs;
   padding: 0 42px;
-}
-
-.topbar-context {
-  font: 9px var(--mono);
-  letter-spacing: 1px;
-  color: var(--muted);
-}
-
-.topbar-context span {
-  margin: 0 16px;
-  color: var(--line);
-}
-
-.topbar-context strong {
-  color: var(--ink);
 }
 
 .topbar-actions {
@@ -341,13 +353,37 @@ code {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--ink);
+  @apply rounded-xl px-2 py-1 text-ink hover:bg-subtle hover:no-underline;
 }
 
 .user-chip small {
   display: block;
   color: var(--muted);
   font-size: 10px;
+}
+
+.account-popover {
+  @apply z-50 min-w-40 rounded-xl border border-line bg-surface p-1 text-ink shadow-panel;
+}
+
+.account-popover [role='menu'] {
+  @apply outline-none;
+}
+
+.account-popover [role='menuitem'] {
+  @apply cursor-pointer rounded-lg px-3 py-2 text-sm outline-none;
+}
+
+.account-popover [role='menuitem'][data-focused] {
+  @apply bg-subtle text-accent;
+}
+
+.account-popover [role='menuitem'][data-disabled] {
+  @apply cursor-not-allowed opacity-50;
+}
+
+.account-chevron {
+  @apply text-muted;
 }
 
 .avatar {
@@ -405,7 +441,7 @@ main {
 }
 
 .card-heading {
-  @apply mb-[18px] flex items-center justify-between gap-3;
+  @apply mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3;
 }
 
 .card-heading h2 {
@@ -546,9 +582,54 @@ main {
 }
 
 .badge {
-  @apply inline-flex items-center gap-[6px] rounded-[5px] bg-subtle px-[9px] py-1 text-[10px] text-muted capitalize;
+  @apply inline-flex items-center gap-1.5 rounded-full border border-current/20 bg-subtle px-2.5 py-0.5 text-xs text-muted capitalize;
   line-height: 1.4;
   font-weight: 500;
+}
+
+.badge-indicator {
+  @apply size-[6px] shrink-0 rounded-full bg-current;
+}
+
+.operation-nav {
+  @apply mb-6 flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1.5;
+}
+
+.operation-nav .heist-nav-link {
+  @apply max-h-none w-auto bg-transparent px-3 py-2 text-muted;
+}
+
+.operation-nav a:hover,
+.operation-nav a[aria-current='page'] {
+  @apply bg-subtle text-ink;
+}
+
+.operation-summary {
+  @apply mb-5 grid gap-2 sm:grid-cols-3;
+}
+
+.operation-summary > div {
+  @apply min-w-0 rounded-lg border border-line bg-subtle p-3;
+}
+
+.operation-summary dt {
+  @apply mb-1 text-xs font-medium text-muted;
+}
+
+.operation-summary dd {
+  @apply m-0;
+}
+
+.operation-summary dd strong {
+  @apply text-lg font-semibold;
+}
+
+.monitoring-section {
+  @apply my-6 border-t border-line pt-4;
+}
+
+.monitoring-section h3 {
+  @apply m-0;
 }
 
 .badge.active,
@@ -663,6 +744,7 @@ main {
 }
 
 .filter-bar > .field {
+  width: auto;
   margin: 0;
   min-width: 130px;
 }
@@ -683,13 +765,13 @@ main {
 
 .field > span {
   @apply mb-[7px] block text-xs text-ink;
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .field input,
-.field select,
+.field select:not(.starter-native-select),
 .field textarea {
-  @apply min-h-[42px] w-full rounded-[7px] border border-line-strong bg-surface px-3 py-[11px] text-[13px] text-ink;
+  @apply min-h-[42px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink shadow-xs;
 }
 
 .field input::placeholder,
@@ -717,6 +799,67 @@ main {
 
 .field input:disabled {
   background: var(--subtle);
+}
+
+.heist-checkbox {
+  @apply rounded-sm;
+}
+
+.field-required {
+  @apply text-danger;
+}
+
+.field :is(input, select, textarea):focus-visible {
+  @apply border-accent outline-2 outline-offset-1 outline-focus;
+}
+
+.field :is(input, select, textarea)[aria-invalid='true'] {
+  @apply border-danger;
+}
+
+.file-drop {
+  @apply flex min-w-0 flex-col gap-1 rounded-xl border border-dashed border-line-strong bg-subtle p-2.5;
+}
+
+.file-drop[data-dragging] {
+  @apply border-accent ring-2 ring-focus;
+}
+
+.file-drop[data-disabled] {
+  @apply opacity-60;
+}
+
+.file-drop small {
+  @apply px-1 text-xs text-muted;
+}
+
+.searchable-select > label {
+  @apply mb-1.5 block text-xs font-semibold;
+}
+
+.searchable-select-input {
+  @apply flex items-center gap-1;
+}
+
+.searchable-select-input > input {
+  @apply min-w-0 flex-1;
+}
+
+.searchable-select-popover {
+  @apply z-50 max-h-64 w-(--trigger-width) overflow-auto rounded-lg border border-line bg-surface p-1 text-ink shadow-panel;
+}
+
+.searchable-select-option {
+  @apply cursor-pointer rounded-md px-3 py-2 text-sm wrap-break-word;
+}
+
+.searchable-select-option[data-focused],
+.searchable-select-option[data-selected] {
+  @apply bg-subtle text-accent;
+}
+
+.activity-timeline {
+  @apply m-0 list-none p-0;
 }
 
 .form-grid {
@@ -825,69 +968,14 @@ input[type='checkbox'] {
   line-height: 1;
 }
 
-.table-wrap {
-  @apply overflow-auto;
-}
-
 table {
   @apply w-full border-collapse text-left text-xs;
 }
 
-th {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--muted);
-  font-weight: 550;
-  background: var(--subtle);
-  white-space: nowrap;
+.heist-data-table tbody tr:not(:last-child) > * {
+  @apply border-b border-line;
 }
 
-th,
-td {
-  @apply border-b border-line px-[13px] py-[15px];
-}
-
-th .table-sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-th .table-sort:hover {
-  color: var(--ink);
-  background: transparent;
-}
-th .table-sort:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 4px;
-}
-
-dialog.management-overlay {
-  width: min(1200px, calc(100vw - 32px));
-  max-width: 1200px;
-  max-height: 90dvh;
-  overflow-y: auto;
-}
-.overlay-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  position: sticky;
-  top: 0;
-  background: var(--surface);
-  z-index: 2;
-  padding-bottom: 12px;
-}
 .language-select {
   width: auto;
   max-width: 100px;
@@ -920,17 +1008,26 @@ td a {
 }
 
 .pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 17px;
-  margin: 25px 0;
-  color: var(--muted);
-  font-size: 11px;
+  @apply my-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted;
 }
 
-.pager button {
-  font-size: 11px;
+.pager-summary {
+  @apply font-medium;
+}
+
+.pager-numbers,
+.pager-numbers > span {
+  @apply flex items-center gap-1;
+}
+
+.pager-number[aria-current='page'] {
+  @apply border-accent bg-subtle text-accent;
+}
+
+@media (max-width: 600px) {
+  .pager-numbers {
+    display: none;
+  }
 }
 
 .challenge-layout,
@@ -1097,33 +1194,33 @@ details p {
   border-color: var(--green);
 }
 
-dialog {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 30px;
-  max-width: 490px;
-  width: calc(100% - 40px);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
+[data-slot='dialog-overlay'] {
+  @apply bg-black/55 backdrop-blur-xs;
 }
 
-dialog::backdrop {
-  background: #07102199;
-  backdrop-filter: blur(3px);
+.dialog-content {
+  @apply block max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-lg min-w-0 overflow-y-auto rounded-2xl border-line bg-surface px-5 pt-0 pb-5 text-ink shadow-panel sm:max-h-[calc(100dvh-48px)] sm:px-7 sm:pb-7;
 }
 
-dialog h2 {
-  font-size: 24px;
+.dialog-heading {
+  @apply sticky top-0 z-10 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface py-4;
 }
 
-dialog p {
-  color: var(--muted);
+.dialog-heading h2 {
+  @apply m-0 text-xl font-semibold;
 }
 
-dialog .button-row {
-  justify-content: flex-end;
+.dialog-actions {
+  @apply justify-end border-t border-line pt-4;
   margin-bottom: 0;
+}
+
+.dialog-content.dialog-wide {
+  @apply max-w-[1200px];
+}
+
+.dialog-content.dialog-drawer {
+  @apply inset-y-0 right-0 left-auto max-h-dvh w-full max-w-3xl translate-none rounded-none;
 }
 
 .editor-panel {
@@ -1435,10 +1532,6 @@ dialog .button-row {
 
   .topbar {
     padding: 0 30px;
-  }
-
-  .topbar-context {
-    display: none;
   }
 
   .topbar {
@@ -1959,4 +2052,29 @@ dialog .button-row {
   max-height: 12rem;
   overflow: auto;
   font-size: 0.85rem;
+}
+
+.notice[role='alert'],
+.notice[role='status'] {
+  @apply flex items-start gap-2.5;
+}
+
+.notice-mark {
+  @apply grid size-5 shrink-0 place-items-center rounded-full border border-current text-xs font-semibold;
+}
+
+.empty-icon {
+  @apply mx-auto mb-2 grid size-11 place-items-center rounded-xl border border-line bg-subtle text-xl text-muted;
+}
+
+.heist-metric {
+  @apply min-w-0;
+}
+
+.heist-metric > strong {
+  @apply font-semibold tabular-nums;
+}
+
+.activity-timeline .list-item {
+  @apply gap-3;
 }

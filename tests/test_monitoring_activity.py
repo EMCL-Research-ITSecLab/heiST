@@ -20,6 +20,16 @@ def response():
 
 
 class ActivityTests(unittest.TestCase):
+    def test_scoped_search_rejects_events_from_before_assignment(self):
+        client = Mock()
+        client.get.return_value = response()
+        activation = NOW.replace(minute=59, hour=11, second=30)
+        result = read(SETTINGS, [123], assignment_start=activation,
+                      client_factory=lambda *args: client, now=NOW)
+        self.assertEqual(result['status'], 'unavailable')
+        self.assertEqual(result['events'], [])
+        self.assertEqual(result['since'], activation.isoformat())
+
     def test_search_is_fixed_scoped_and_projects_only_selected_fields(self):
         client = Mock();client.get.return_value = response()
         result = read(SETTINGS, [123], client_factory=Mock(return_value=client), now=NOW)

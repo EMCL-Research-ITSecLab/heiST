@@ -1,4 +1,4 @@
-"""Compatibility entry point for the full-platform release controller."""
+"""Compatibility entry point for the upgrade command."""
 from heist.rollout.cli import main
 
 if __name__ == '__main__':

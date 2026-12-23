@@ -242,10 +242,15 @@ class Administration:
     def activity(self, actor, instance_id=None):
         # Recheck authority before reading private telemetry or credentials.
         machines = None
+        assignment_start = None
         with self.database(actor) as db, db.cursor() as cursor:
             if instance_id is not None:
-                cursor.execute('SELECT id FROM public.challenges WHERE id=%s', (instance_id,))
-                if not cursor.fetchone():raise AdminError('Instance not found', 404)
+                cursor.execute('''SELECT a.activated_at FROM public.challenges c
+                                  LEFT JOIN public.instance_activations a ON a.challenge_id=c.id
+                                  WHERE c.id=%s''', (instance_id,))
+                assignment = cursor.fetchone()
+                if assignment is None:raise AdminError('Instance not found', 404)
+                assignment_start = assignment[0]
                 cursor.execute('SELECT id FROM public.machines WHERE challenge_id=%s ORDER BY id LIMIT 21', (instance_id,))
                 machines = [row[0] for row in cursor.fetchall()]
         settings = dict(os.environ)
@@ -257,7 +262,9 @@ class Administration:
             if not path.is_absolute() or '..' in path.parts:raise ValueError('Invalid monitoring environment path')
             settings.update({k:v for k,v in dotenv_values(path).items() if v is not None})
         from heist.monitoring.activity import read
-        return read(settings, machines)
+        if instance_id is not None and assignment_start is None:
+            return {**read(settings, []), 'status': 'unverified'}
+        return read(settings, machines, assignment_start=assignment_start)
 
     def instance(self, actor, identifier):
         with self.database(actor) as db, db.cursor(cursor_factory=RealDictCursor) as cursor:

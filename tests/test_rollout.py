@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
+from heist.files import maintenance_lock
 from heist.rollout.controller import Controller, Transaction
 from heist.rollout.manifest import Plan
 
@@ -19,13 +20,20 @@ class RolloutTests(unittest.TestCase):
         def checkpoint(transaction):transaction.save(snapshots={'verified':'fixture'})
         self.operations.checkpoint.side_effect=checkpoint
 
+    def run_historical_upgrade(self, controller):
+        # Simulate a transaction started by a previous release runner.
+        with maintenance_lock(controller.directory):
+            controller.operations.preflight(self.plan)
+            transaction = controller._new(self.plan)
+            return controller._execute(transaction)
+
     def transaction(self):
         return Transaction.load(next((self.state/'transactions').iterdir()))
 
     def test_success_commits_before_resuming_writers(self):
         def finish(transaction):self.assertTrue(transaction.data['committed'])
         self.operations.finish.side_effect=finish
-        result=self.controller.apply(self.plan)
+        result=self.run_historical_upgrade(self.controller)
         self.assertEqual(result.data['phase'],'COMPLETE')
         self.assertFalse((self.state/'active.json').exists())
         self.operations.restore.assert_not_called()
@@ -33,7 +41,7 @@ class RolloutTests(unittest.TestCase):
 
     def test_preflight_failure_has_no_maintenance_or_checkpoint_effects(self):
         self.operations.preflight.side_effect=RuntimeError('not drained')
-        with self.assertRaisesRegex(RuntimeError,'not drained'):self.controller.apply(self.plan)
+        with self.assertRaisesRegex(RuntimeError,'not drained'):self.run_historical_upgrade(self.controller)
         self.operations.quiesce.assert_not_called();self.operations.checkpoint.assert_not_called()
 
     def test_application_update_backs_up_sql_before_deploying(self):
@@ -86,7 +94,7 @@ class RolloutTests(unittest.TestCase):
                 operations=Mock()
                 getattr(operations,stage).side_effect=[RuntimeError('failure'),None] if stage=='verify' else RuntimeError('failure')
                 controller=Controller(Path(directory)/'state',operations)
-                with self.assertRaisesRegex(RuntimeError,'failure'):controller.apply(self.plan)
+                with self.assertRaisesRegex(RuntimeError,'failure'):self.run_historical_upgrade(controller)
                 transaction=Transaction.load(next((Path(directory)/'state/transactions').iterdir()))
                 self.assertEqual(transaction.data['phase'],'ROLLED_BACK')
                 self.assertFalse(transaction.data['committed'])
@@ -96,14 +104,14 @@ class RolloutTests(unittest.TestCase):
     def test_failed_restore_leaves_active_recovery_journal_and_does_not_open_writes(self):
         self.operations.migrate.side_effect=RuntimeError('migration failed')
         self.operations.restore.side_effect=RuntimeError('disk restore failed')
-        with self.assertRaisesRegex(RuntimeError,'disk restore failed'):self.controller.apply(self.plan)
+        with self.assertRaisesRegex(RuntimeError,'disk restore failed'):self.run_historical_upgrade(self.controller)
         self.assertEqual(self.transaction().data['phase'],'RECOVERY_REQUIRED')
         self.assertTrue((self.state/'active.json').exists())
         self.operations.finish.assert_not_called()
 
     def test_restart_before_commit_recovers_checkpoint_instead_of_replaying_migrations(self):
         self.operations.migrate.side_effect=KeyboardInterrupt()
-        with self.assertRaises(KeyboardInterrupt):self.controller.apply(self.plan)
+        with self.assertRaises(KeyboardInterrupt):self.run_historical_upgrade(self.controller)
         self.assertEqual(self.transaction().data['phase'],'MIGRATING')
         self.operations.reset_mock();self.operations.migrate.side_effect=None
         result=self.controller.resume()
@@ -112,7 +120,7 @@ class RolloutTests(unittest.TestCase):
 
     def test_postcommit_failure_never_automatically_restores_student_data(self):
         self.operations.finish.side_effect=RuntimeError('worker startup failed')
-        with self.assertRaisesRegex(RuntimeError,'worker startup failed'):self.controller.apply(self.plan)
+        with self.assertRaisesRegex(RuntimeError,'worker startup failed'):self.run_historical_upgrade(self.controller)
         self.assertEqual(self.transaction().data['phase'],'COMMIT_NEEDS_ATTENTION')
         self.assertTrue(self.transaction().data['committed'])
         self.operations.restore.assert_not_called()
@@ -123,11 +131,11 @@ class RolloutTests(unittest.TestCase):
 
     def test_new_upgrade_is_refused_while_recovery_is_pending(self):
         self.operations.finish.side_effect=RuntimeError('blocked')
-        with self.assertRaises(RuntimeError):self.controller.apply(self.plan)
-        with self.assertRaisesRegex(RuntimeError,'unfinished'):self.controller.apply(self.plan)
+        with self.assertRaises(RuntimeError):self.run_historical_upgrade(self.controller)
+        with self.assertRaisesRegex(RuntimeError,'unfinished'):self.run_historical_upgrade(self.controller)
 
     def test_manual_rollback_requires_release_confirmation_and_new_safety_checkpoint(self):
-        original=self.controller.apply(self.plan)
+        original=self.run_historical_upgrade(self.controller)
         with self.assertRaises(ValueError):self.controller.rollback(original.path.name,confirm_version='wrong')
         self.operations.reset_mock()
         result=self.controller.rollback(original.path.name,confirm_version='0.2.0')
@@ -140,7 +148,7 @@ class RolloutTests(unittest.TestCase):
         self.assertTrue(result.data['checkpoint_ready'])
 
     def test_failed_manual_rollback_recovers_its_newer_safety_checkpoint(self):
-        original=self.controller.apply(self.plan)
+        original=self.run_historical_upgrade(self.controller)
         self.operations.restore.side_effect=[RuntimeError('old snapshot read failed'),None]
         with self.assertRaisesRegex(RuntimeError,'old snapshot read failed'):
             self.controller.rollback(original.path.name,confirm_version='0.2.0')
@@ -152,7 +160,7 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(retried.data['phase'],'COMPLETE')
 
     def test_failed_rollback_resume_keeps_the_original_release_available_for_retry(self):
-        original=self.controller.apply(self.plan)
+        original=self.run_historical_upgrade(self.controller)
         self.operations.restore.side_effect=[RuntimeError('old snapshot read failed'),None]
         self.operations.finish.side_effect=RuntimeError('recovery finish interrupted')
         with self.assertRaisesRegex(RuntimeError,'recovery finish interrupted'):
@@ -170,7 +178,7 @@ class RolloutTests(unittest.TestCase):
         self.operations.migrate.side_effect = RuntimeError('bad migration')
         self.operations.finish.side_effect = RuntimeError('startup failed')
         with self.assertRaisesRegex(RuntimeError, 'startup failed'):
-            self.controller.apply(self.plan)
+            self.run_historical_upgrade(self.controller)
         self.assertTrue(self.transaction().data['recovery_committed'])
         self.operations.restore.assert_called_once()
         self.operations.reset_mock()
@@ -184,7 +192,7 @@ class RolloutTests(unittest.TestCase):
         import subprocess
         self.operations.deploy.side_effect = subprocess.CalledProcessError(1, ['fixture'], stderr=b'private-fixture-detail')
         with self.assertRaises(subprocess.CalledProcessError):
-            self.controller.apply(self.plan)
+            self.run_historical_upgrade(self.controller)
         transaction = self.transaction()
         failure = transaction.data['failures'][0]
         self.assertEqual(failure['phase'], 'DEPLOYING')

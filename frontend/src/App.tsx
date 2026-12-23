@@ -1,16 +1,9 @@
+import { Button } from './components/shadcn/primitives/button';
 import { LanguageProvider, useI18n } from './lib/i18n.tsx';
-import { ManageUsers } from './features/administration/UserManagementPage.tsx';
-import { ManageInstances } from './features/administration/InstanceManagementPage.tsx';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AppShell } from './components/AppShell.tsx';
 import { Profile } from './features/account/ProfilePage.tsx';
-import { ManageAnnouncements } from './features/administration/AnnouncementManagementPage.tsx';
-import { Artifacts } from './features/administration/ArtifactsPage.tsx';
-import { CreateChallenge } from './features/administration/ChallengeEditorPage.tsx';
-import { ManageChallenges } from './features/administration/ChallengeManagementPage.tsx';
-import { Operations } from './features/administration/OperationsPage.tsx';
 import { AuthPage } from './features/auth/AuthPage.tsx';
-import { Challenge } from './features/challenges/ChallengePage.tsx';
 import { Explore } from './features/challenges/ExplorePage.tsx';
 import { Feed } from './features/community/FeedPage.tsx';
 import { Dashboard } from './features/dashboard/DashboardPage.tsx';
@@ -18,6 +11,47 @@ import { LegalPage } from './features/legal/LegalPage.tsx';
 import { Landing } from './features/welcome/LandingPage.tsx';
 import { Link, RouterProvider, useRouter } from './lib/router.tsx';
 import { SessionProvider, useSession } from './lib/state.tsx';
+const ManageUsers = lazy(() =>
+  import('./features/administration/UserManagementPage.tsx').then((module) => ({
+    default: module.ManageUsers,
+  })),
+);
+const ManageInstances = lazy(() =>
+  import('./features/administration/InstanceManagementPage.tsx').then((module) => ({
+    default: module.ManageInstances,
+  })),
+);
+const ManageAnnouncements = lazy(() =>
+  import('./features/administration/AnnouncementManagementPage.tsx').then((module) => ({
+    default: module.ManageAnnouncements,
+  })),
+);
+const Artifacts = lazy(() =>
+  import('./features/administration/ArtifactsPage.tsx').then((module) => ({
+    default: module.Artifacts,
+  })),
+);
+const CreateChallenge = lazy(() =>
+  import('./features/administration/ChallengeEditorPage.tsx').then((module) => ({
+    default: module.CreateChallenge,
+  })),
+);
+const ManageChallenges = lazy(() =>
+  import('./features/administration/ChallengeManagementPage.tsx').then((module) => ({
+    default: module.ManageChallenges,
+  })),
+);
+const Challenge = lazy(() =>
+  import('./features/challenges/ChallengePage.tsx').then((module) => ({
+    default: module.Challenge,
+  })),
+);
+const Operations = lazy(() =>
+  import('./features/administration/OperationsPage.tsx').then(({ Operations }) => ({
+    default: Operations,
+  })),
+);
+
 export const routes = [
   ['/terms-of-service', 'public'],
   ['/impressum', 'public'],
@@ -87,7 +121,7 @@ function RouteContent() {
       <div className="empty" role="alert">
         <h1>{t('routing.connectionFailed')}</h1>
         <p>{session.error}</p>
-        <button onClick={() => void session.refresh()}>{t('routing.tryAgain')}</button>
+        <Button onClick={() => void session.refresh()}>{t('routing.tryAgain')}</Button>
       </div>
     );
   if (session.user?.passwordChange && path !== '/reset-password')
@@ -158,13 +192,24 @@ function RouteContent() {
       );
   }
 }
+function RouteLoading() {
+  const { t } = useI18n();
+  return (
+    <div className="loading" role="status">
+      {t('routing.loading')}
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <LanguageProvider>
       <RouterProvider>
         <SessionProvider>
           <AppShell>
-            <RouteContent />
+            <Suspense fallback={<RouteLoading />}>
+              <RouteContent />
+            </Suspense>
           </AppShell>
         </SessionProvider>
       </RouterProvider>

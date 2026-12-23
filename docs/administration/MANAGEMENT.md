@@ -243,19 +243,9 @@ capture and export disabled. Account eligibility alone does not authorize a
 working capture pipeline. See [training data](TRAINING-DATA.md).
 
 **Maintenance** shows the recorded release, pending requests and bounded release
-transaction metadata. Maintenance mode Off means normal admission is open. The
-console does not deploy code or toggle production maintenance. For acceptance
-evidence, configure the private backend environment's `HEIST_DEPLOYMENT_CONFIG`
-with the existing reviewed deployment JSON path. This view uses the rollout CLI's
-checksum, source, configuration and sibling-receipt verifier. A verified receipt
-for another commit does not certify the installed release. Missing or unreadable
-evidence is explicit. A recorded checkpoint alone is not a successful restore.
-
-Full-platform installation, upgrade, failure recovery, newer-data rollback and
-reboot acceptance remain separate release gates. See [updates](UPDATES.md) and
-the [test concept](../testing/TEST-CONCEPT.md). Do not deploy an unverified
-candidate simply because its console renders correctly.
-
+transaction history. Use the [release CLI](UPDATES.md) to deploy an update or
+resume an interrupted transaction. The Operations page links to backup, archive
+and service health for troubleshooting.
 
 ## Retrying a failed launch
 

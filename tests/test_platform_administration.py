@@ -32,12 +32,15 @@ class PlatformAdministrationTests(unittest.TestCase):
         self.service=Administration(lambda:self.psycopg2.connect(**self.settings),self.journal,stop=self.stop,teardown=self.teardown,launch=self.launch,status=Mock(return_value='running'))
 
     def test_private_activity_rechecks_role_and_uses_database_machine_scope(self):
+        activation = self.sql('''INSERT INTO instance_activations(challenge_id,user_id,attempt_id)
+            VALUES (%s,%s,%s) RETURNING activated_at''',(self.instance,self.user_id,self.grade))[0][0]
         with patch('heist.monitoring.activity.read', return_value={'status':'ready'}) as read:
             with self.assertRaises(AdminError):self.service.activity(self.user_id,self.instance)
             read.assert_not_called()
             self.service.activity(self.admin,self.instance)
             expected=[v[0] for v in self.sql('SELECT id FROM machines WHERE challenge_id=%s ORDER BY id',(self.instance,))]
             self.assertEqual(read.call_args.args[1],expected)
+            self.assertEqual(read.call_args.kwargs['assignment_start'],activation)
             read.reset_mock()
             with self.assertRaises(AdminError):self.service.activity(self.admin,2**62)
             read.assert_not_called()

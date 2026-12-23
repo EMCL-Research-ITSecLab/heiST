@@ -1,8 +1,7 @@
+import { Badge as ShadcnBadge } from './shadcn/primitives/badge';
 import { useI18n } from '../lib/i18n.tsx';
 import {
   useEffect,
-  useId,
-  useRef,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -10,6 +9,9 @@ import {
 } from 'react';
 import { date, image, number, text, type Row } from '../lib/data.ts';
 import { Link } from '../lib/router.tsx';
+import { Button } from './shadcn/primitives/button';
+import { FieldFrame } from './shadcn/Controls.tsx';
+import { DialogSurface } from './shadcn/DialogSurface.tsx';
 export function PageTitle({
   eyebrow,
   title,
@@ -42,12 +44,18 @@ export function Notice({ error, message }: { error?: string; message?: string })
     <>
       {error && (
         <div className="notice error" role="alert">
-          {notice(error)}
+          <span className="notice-mark" aria-hidden="true">
+            !
+          </span>
+          <span>{notice(error)}</span>
         </div>
       )}
       {message && (
         <div className="notice success" role="status">
-          {notice(message)}
+          <span className="notice-mark" aria-hidden="true">
+            ✓
+          </span>
+          <span>{notice(message)}</span>
         </div>
       )}
     </>
@@ -68,7 +76,7 @@ export function ResourceState({
   if (loading)
     return (
       <div className="loading" role="status">
-        <span className="spinner" />
+        <span className="spinner" aria-hidden="true" />
         {t('common.loadingYourWorkspace')}
       </div>
     );
@@ -77,7 +85,9 @@ export function ResourceState({
       <div className="empty" role="alert">
         <h2>{t('common.weCouldnTLoadThisPage')}</h2>
         <p>{error}</p>
-        <button onClick={reload}>{t('routing.tryAgain')}</button>
+        <Button type="button" onClick={reload}>
+          {t('routing.tryAgain')}
+        </Button>
       </div>
     );
   return <>{children}</>;
@@ -91,7 +101,7 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <span className="empty-icon" aria-hidden>
+      <span className="empty-icon" aria-hidden="true">
         ◇
       </span>
       <h2>{title}</h2>
@@ -124,19 +134,28 @@ export function Card({
 }
 export function Stat({ label, value, detail }: { label: string; value: unknown; detail?: string }) {
   return (
-    <div className="stat">
+    <div className="stat heist-metric">
       <span>{label}</span>
       <strong>{text(value, '—')}</strong>
       {detail && <small>{detail}</small>}
     </div>
   );
 }
-export function Badge({ children, tone = '' }: { children: ReactNode; tone?: string }) {
+export function Badge({
+  children,
+  tone = '',
+  indicator = false,
+}: {
+  children: ReactNode;
+  tone?: string;
+  indicator?: boolean;
+}) {
   const { optionLabel } = useI18n();
   return (
-    <span className={`badge ${tone}`}>
+    <ShadcnBadge variant="secondary" className={`badge ${tone}`}>
+      {indicator && <span aria-hidden="true">●</span>}
       {typeof children === 'string' ? optionLabel(children) : children}
-    </span>
+    </ShadcnBadge>
   );
 }
 export function Field({
@@ -145,15 +164,10 @@ export function Field({
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
 }) {
-  const labelId = useId();
   return (
-    <label className="field">
-      <span>
-        <span id={labelId}>{label}</span>
-        {props.required && <span aria-hidden> *</span>}
-      </span>
-      <input {...props} aria-labelledby={labelId} />
-    </label>
+    <FieldFrame label={label} required={props.required}>
+      {(id) => <input {...props} aria-labelledby={id} />}
+    </FieldFrame>
   );
 }
 export function Area({
@@ -162,64 +176,111 @@ export function Area({
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label: string;
 }) {
-  const labelId = useId();
   return (
-    <label className="field">
-      <span id={labelId}>{label}</span>
-      <textarea rows={4} {...props} aria-labelledby={labelId} />
-    </label>
+    <FieldFrame label={label} required={props.required}>
+      {(id) => <textarea rows={4} {...props} aria-labelledby={id} />}
+    </FieldFrame>
   );
 }
 export function Select({
   label,
   options,
+  size,
+  className,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
   options: (string | [string, string])[];
 }) {
   const { optionLabel } = useI18n();
-  const labelId = useId();
   return (
-    <label className="field">
-      <span id={labelId}>{label}</span>
-      <select {...props} aria-labelledby={labelId}>
-        {options.map((option) => {
-          const [value, name] = Array.isArray(option) ? option : [option, option];
-          return (
-            <option key={value} value={value}>
-              {Array.isArray(option) ? name : optionLabel(name)}
-            </option>
-          );
-        })}
-      </select>
-    </label>
+    <FieldFrame label={label} required={props.required}>
+      {(id) => (
+        <select {...props} className={className} size={size} aria-labelledby={id}>
+          {options.map((option) => {
+            const [value, name] = Array.isArray(option) ? option : [option, optionLabel(option)];
+            return (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            );
+          })}
+        </select>
+      )}
+    </FieldFrame>
   );
 }
 export function Pager({
   page,
   totalPages,
+  hasNext,
   onPage,
+  previousLabel,
+  nextLabel,
 }: {
   page: number;
-  totalPages: number;
+  totalPages?: number;
+  hasNext?: boolean;
   onPage: (page: number) => void;
+  previousLabel?: string;
+  nextLabel?: string;
 }) {
   const { t } = useI18n();
+  const total = totalPages === undefined ? undefined : Math.max(1, totalPages);
+  const numbers =
+    total === undefined
+      ? []
+      : total <= 5
+        ? Array.from({ length: total }, (_, index) => index + 1)
+        : [...new Set([1, page - 1, page, page + 1, total])]
+            .filter((value) => value >= 1 && value <= total)
+            .sort((a, b) => a - b);
   return (
     <nav className="pager" aria-label={t('common.pagination')}>
-      <button className="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        {t('common.previous')}
-      </button>
-      <span>
-        {t('common.page') + ' '}
-        {page}
-        {' ' + t('common.of') + ' '}
-        {Math.max(1, totalPages)}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="secondary small"
+        disabled={page <= 1}
+        onClick={() => onPage(page - 1)}
+      >
+        {previousLabel ?? t('common.previous')}
+      </Button>
+      <span className="pager-summary">
+        {t('common.page')} {page}
+        {total !== undefined && ` ${t('common.of')} ${total}`}
       </span>
-      <button className="secondary" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
-        {t('common.next')}
-      </button>
+      {numbers.length > 1 && (
+        <div className="pager-numbers">
+          {numbers.map((value, index) => (
+            <span key={value}>
+              {index > 0 && value - numbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="secondary small pager-number"
+                aria-label={`${t('common.page')} ${value}`}
+                aria-current={page === value ? 'page' : undefined}
+                onClick={() => onPage(value)}
+              >
+                {value}
+              </Button>
+            </span>
+          ))}
+        </div>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="secondary small"
+        disabled={total === undefined ? !hasNext : page >= total}
+        onClick={() => onPage(page + 1)}
+      >
+        {nextLabel ?? t('common.next')}
+      </Button>
     </nav>
   );
 }
@@ -241,36 +302,30 @@ export function Confirm({
   disabled?: boolean;
 }) {
   const { t } = useI18n();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
   return (
-    <dialog
-      ref={ref}
-      onCancel={(event) => {
-        if (busy) event.preventDefault();
-        else onClose();
-      }}
-      aria-labelledby="confirmation-title"
-    >
-      <h2 id="confirmation-title">{title}</h2>
+    <DialogSurface title={title} onClose={onClose} busy={busy}>
       {children}
-      <div className="button-row">
-        <button className="secondary" disabled={busy} onClick={onClose}>
+      <div className="button-row dialog-actions">
+        <Button
+          type="button"
+          variant="outline"
+          className="secondary"
+          disabled={busy}
+          onClick={onClose}
+        >
           {t('common.actions.cancel')}
-        </button>
-        <button className="danger" disabled={busy || disabled} onClick={onConfirm}>
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          className="danger"
+          disabled={busy || disabled}
+          onClick={onConfirm}
+        >
           {busy ? t('common.working') : confirm}
-        </button>
+        </Button>
       </div>
-    </dialog>
+    </DialogSurface>
   );
 }
 export function ChallengeCard({ challenge }: { challenge: Row }) {
@@ -309,18 +364,18 @@ export function ChallengeCard({ challenge }: { challenge: Row }) {
 export function ActivityList({ items }: { items: Row[] }) {
   const { t } = useI18n();
   return items.length ? (
-    <div className="list">
+    <ol className="list activity-timeline">
       {items.map((item, index) => (
-        <div className="list-item" key={text(item.id, String(index))}>
-          <span className="activity-dot" />
+        <li className="list-item" key={text(item.id, String(index))}>
+          <span className="activity-dot" aria-hidden="true" />
           <div>
             <strong>{text(item.title ?? item.challenge ?? item.item_name ?? item.name)}</strong>
             <p>{text(item.description ?? item.category ?? item.status)}</p>
           </div>
           <small>{text(item.time_ago) || date(item.created_at ?? item.started_at)}</small>
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
   ) : (
     <Empty title={t('common.yourNextInvestigationStartsHere')}>
       {t('common.exploreAChallengeToBeginBuildingYourActivityHistory')}

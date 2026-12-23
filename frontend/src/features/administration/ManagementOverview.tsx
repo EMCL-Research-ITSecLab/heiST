@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, Card, Notice, ResourceState, Stat } from '../../components/ui.tsx';
@@ -6,7 +7,14 @@ import { Link } from '../../lib/router.tsx';
 import { PoolEditor } from './PoolEditor.tsx';
 import { useAction, useResource } from '../../lib/state.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function ManagementOverview({
   view = 'overview',
@@ -90,53 +98,53 @@ export function ManagementOverview({
                 <p className="notice">{t('overview.exerciseLimitHint')}</p>
               )}
               {readiness.controls}
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      {['name', 'owner', 'availability', 'import', 'vms', 'instances'].map(
-                        (key) => (
-                          <SortableHeader key={key} {...readiness.header(key)} />
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {readiness.items.map((exercise) => (
-                      <tr key={number(exercise.id)}>
-                        <td>
-                          <Link href={'/manage-ctf?exercise=' + number(exercise.id)}>
-                            {text(exercise.name)}
-                          </Link>
-                        </td>
-                        <td>{text(exercise.owner, 'Unavailable')}</td>
-                        <td>
-                          <Badge>
-                            {truth(exercise.marked_for_deletion)
-                              ? t('authoring.retired')
-                              : truth(exercise.is_active)
-                                ? t('common.published')
-                                : t('common.draft')}
-                          </Badge>
-                        </td>
-                        <td>
-                          <Badge tone={truth(exercise.ready_to_launch) ? 'active' : 'warning'}>
-                            {truth(exercise.ready_to_launch)
-                              ? t('common.ready')
-                              : t('common.notReady')}
-                          </Badge>
-                        </td>
-                        <td>{number(exercise.machines)}</td>
-                        <td>
-                          <Link href={'/manage-instances?template_id=' + number(exercise.id)}>
-                            {number(exercise.instances)}
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Grid
+                aria-label={t('overview.exerciseReadiness')}
+                sort={readiness.sort}
+                sortBy={readiness.sortBy}
+              >
+                <GridHeader>
+                  {['name', 'owner', 'availability', 'import', 'vms', 'instances'].map((key) => (
+                    <GridColumn key={key} id={key} isRowHeader={key === 'name'} allowsSorting>
+                      {readiness.columnLabel(key)}
+                    </GridColumn>
+                  ))}
+                </GridHeader>
+                <GridBody>
+                  {readiness.items.map((exercise) => (
+                    <GridRow key={number(exercise.id)} id={number(exercise.id)}>
+                      <GridCell>
+                        <Link href={'/manage-ctf?exercise=' + number(exercise.id)}>
+                          {text(exercise.name)}
+                        </Link>
+                      </GridCell>
+                      <GridCell>{text(exercise.owner, 'Unavailable')}</GridCell>
+                      <GridCell>
+                        <Badge>
+                          {truth(exercise.marked_for_deletion)
+                            ? t('authoring.retired')
+                            : truth(exercise.is_active)
+                              ? t('common.published')
+                              : t('common.draft')}
+                        </Badge>
+                      </GridCell>
+                      <GridCell>
+                        <Badge tone={truth(exercise.ready_to_launch) ? 'active' : 'warning'}>
+                          {truth(exercise.ready_to_launch)
+                            ? t('common.ready')
+                            : t('common.notReady')}
+                        </Badge>
+                      </GridCell>
+                      <GridCell>{number(exercise.machines)}</GridCell>
+                      <GridCell>
+                        <Link href={'/manage-instances?template_id=' + number(exercise.id)}>
+                          {number(exercise.instances)}
+                        </Link>
+                      </GridCell>
+                    </GridRow>
+                  ))}
+                </GridBody>
+              </Grid>
             </Card>
           </>
         )}
@@ -191,46 +199,46 @@ export function ManagementOverview({
             <Card title={t('overview.readyInstancePools')}>
               <p>{t('pools.manualTargetExplanation')}</p>
               {pools.controls}
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      {['name', 'ready', 'policy', 'ram'].map((key) => (
-                        <SortableHeader key={key} {...pools.header(key)} />
-                      ))}
-                      <th>{t('common.labels.action')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pools.items.map((exercise) => (
-                      <tr key={number(exercise.id)}>
-                        <td>{text(exercise.name)}</td>
-                        <td>{number(exercise.ready_pool)}</td>
-                        <td>
-                          {truth(exercise.pool_override)
-                            ? 'Manual: ' + number(exercise.pool_size)
-                            : 'Forecast'}
-                        </td>
-                        <td>
-                          {number(exercise.ram_per_instance)}
-                          {' ' + t('authoring.gib')}
-                        </td>
-                        <td>
-                          <button
-                            className="secondary small"
-                            onClick={() => {
-                              action.clear();
-                              setPool(exercise);
-                            }}
-                          >
-                            {t('authoring.configurePool')}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Grid aria-label={t('overview.readyCopies')} sort={pools.sort} sortBy={pools.sortBy}>
+                <GridHeader>
+                  {['name', 'ready', 'policy', 'ram'].map((key) => (
+                    <GridColumn key={key} id={key} isRowHeader={key === 'name'} allowsSorting>
+                      {pools.columnLabel(key)}
+                    </GridColumn>
+                  ))}
+                  <GridColumn id="actions">{t('common.labels.action')}</GridColumn>
+                </GridHeader>
+                <GridBody>
+                  {pools.items.map((exercise) => (
+                    <GridRow key={number(exercise.id)} id={number(exercise.id)}>
+                      <GridCell>{text(exercise.name)}</GridCell>
+                      <GridCell>{number(exercise.ready_pool)}</GridCell>
+                      <GridCell>
+                        {truth(exercise.pool_override)
+                          ? 'Manual: ' + number(exercise.pool_size)
+                          : 'Forecast'}
+                      </GridCell>
+                      <GridCell>
+                        {number(exercise.ram_per_instance)}
+                        {' ' + t('authoring.gib')}
+                      </GridCell>
+                      <GridCell>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => {
+                            action.clear();
+                            setPool(exercise);
+                          }}
+                        >
+                          {t('authoring.configurePool')}
+                        </Button>
+                      </GridCell>
+                    </GridRow>
+                  ))}
+                </GridBody>
+              </Grid>
             </Card>
           </>
         )}
@@ -283,9 +291,8 @@ function AttentionPanel() {
     monitoring = row(data.monitoring),
     archive = row(data.archive);
   const failed = rows(monitoring.checks).filter((check) => check.state === 'failed');
-  const uncertain = rows(monitoring.checks).filter(
-    (check) => check.state === 'unknown' || check.state === 'warning',
-  );
+  const warnings = rows(monitoring.checks).filter((check) => check.state === 'warning');
+  const uncertain = rows(monitoring.checks).filter((check) => check.state === 'unknown');
   return (
     <Card title={t('overview.needsAttention')}>
       <ResourceState {...health}>
@@ -307,7 +314,16 @@ function AttentionPanel() {
                 <Link href="/operations?tab=health">{t('instances.inspect')}</Link>
               </p>
             ))}
-            {!failed.length && <p>{t('monitoring.noFailedChecks')}</p>}
+            {warnings.map((check) => (
+              <p key={text(check.id)} className="notice">
+                <Badge indicator tone="warning">
+                  {t('monitoring.warning')}
+                </Badge>{' '}
+                <strong>{text(check.label)}</strong> {text(check.summary)}{' '}
+                <Link href="/operations?tab=health">{t('instances.inspect')}</Link>
+              </p>
+            ))}
+            {!failed.length && !warnings.length && <p>{t('monitoring.noFailedChecks')}</p>}
             {uncertain.length > 0 && (
               <p>
                 {uncertain.length}

@@ -291,6 +291,9 @@ tampering remains a limitation even with a healthy agent.
 
 ## Full packet capture and ML datasets
 
+See the [challenge telemetry design](CHALLENGE-TELEMETRY.md) for capture
+boundaries, host activity sources and the archive workflow.
+
 The [training-data policy and opt-out controls](TRAINING-DATA.md) define the new
 default-on account preference, private revision history and fail-closed eligibility
 gate. Training capture remains disabled pending the dedicated worker's acceptance;

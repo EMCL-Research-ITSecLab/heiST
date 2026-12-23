@@ -23,8 +23,8 @@ class ManagementBrowserTests(BrowserFixture):
         self.settled('/manage-ctf')
         table = self.page.locator('table').first
         self.assertIn('Exercise 1', table.locator('tbody tr').first.inner_text())
-        table.get_by_role('button', name='Instances', exact=True).click()
-        table.get_by_role('button', name='Instances', exact=True).click()
+        table.get_by_role('columnheader', name='Instances', exact=True).click()
+        table.get_by_role('columnheader', name='Instances', exact=True).click()
         self.assertEqual(table.get_by_role('columnheader', name='Instances').get_attribute('aria-sort'), 'descending')
         self.assertIn('Exercise 25', table.locator('tbody tr').first.inner_text())
         self.assertEqual(table.locator('tbody tr').count(), 20)
@@ -46,6 +46,33 @@ class ManagementBrowserTests(BrowserFixture):
                 else:
                     warning.wait_for()
                     self.assertEqual(main.get_by_text('No failed checks in the current monitoring receipt.', exact=True).count(), 0)
+
+    def test_monitoring_warning_is_visible_and_can_be_filtered(self):
+        self.responses['admin/operations'] = {'success': True, 'data': {
+            'database': 'ready', 'archive': {'status': 'success'},
+            'monitoring': {'status': 'warning', 'checks': [
+                {'id': 'storage', 'label': 'Proxmox storage capacity', 'state': 'warning',
+                 'summary': 'Local thin pool is 94.7% full'},
+                {'id': 'database', 'label': 'PostgreSQL connection', 'state': 'ok'},
+            ]}}}
+        self.settled('/operations')
+        self.page.get_by_text('Local thin pool is 94.7% full', exact=False).wait_for()
+        self.page.get_by_role('link', name='Health', exact=True).click()
+        checks = self.page.get_by_role('grid', name='Platform monitoring checks')
+        checks.get_by_text('PostgreSQL connection', exact=True).wait_for()
+        toggle = self.page.get_by_role('switch', name='Show only checks that need attention')
+        self.assertFalse(toggle.is_checked())
+        toggle.press('Space')
+        self.assertTrue(toggle.is_checked())
+        self.assertEqual(checks.get_by_text('PostgreSQL connection', exact=True).count(), 0)
+        self.assertEqual(checks.get_by_text('Proxmox storage capacity', exact=True).count(), 1)
+        self.page.get_by_text('Show only checks that need attention', exact=True).click()
+        self.assertFalse(toggle.is_checked())
+        self.assertEqual(checks.get_by_text('PostgreSQL connection', exact=True).count(), 1)
+        column = checks.get_by_role('columnheader', name='Check', exact=True)
+        column.press('Enter')
+        self.assertEqual(column.get_attribute('aria-sort'), 'ascending')
+        self.assertIn('PostgreSQL connection', checks.get_by_role('row').nth(1).inner_text())
 
     def test_vm_action_previews_exact_target_and_reports_queued_not_finished(self):
         self.settled('/manage-instances?instance=101')
@@ -199,7 +226,7 @@ class ManagementBrowserTests(BrowserFixture):
         self.page.get_by_role('heading',name='Edit challenge',exact=True).wait_for()
         machines=self.page.get_by_role('group',name='Machine 1',exact=True)
         self.assertTrue(self.page.get_by_role('button',name='Add machine',exact=False).is_disabled())
-        self.assertTrue(machines.get_by_label('OVA artifact',exact=True).is_disabled())
+        self.assertTrue(machines.get_by_role('combobox', name='OVA artifact', exact=True).is_disabled())
         machines.get_by_label('CPU cores',exact=True).fill('3')
         machines.get_by_label('Memory (GiB)',exact=True).fill('4')
         self.page.get_by_role('button',name='Add network',exact=False).click()
@@ -231,7 +258,7 @@ class ManagementBrowserTests(BrowserFixture):
         self.page.get_by_role('button',name='Inspect revision',exact=True).click()
         self.page.get_by_role('heading',name='Revision 1',exact=True).wait_for()
         self.assertEqual(self.page.get_by_role('img',name='Challenge network preview').count(),1)
-        self.assertNotIn('synthetic-private-value',self.page.get_by_role('main').inner_text())
+        self.assertNotIn('synthetic-private-value',self.page.locator('body').inner_text())
         self.page.get_by_role('button',name='Clone as draft',exact=True).click()
         dialog=self.page.get_by_role('dialog')
         dialog.get_by_label('New draft name',exact=True).fill('')
@@ -239,11 +266,11 @@ class ManagementBrowserTests(BrowserFixture):
         dialog.get_by_role('button',name='Cancel',exact=True).click()
         self.assertEqual(self.mutations,[])
 
-    def test_capacity_uncertainty_and_maintenance_do_not_invent_acceptance(self):
+    def test_capacity_uncertainty_and_recorded_maintenance_history(self):
         self.responses['admin/overview']['data']['host']={'status':'unavailable'}
         self.settled('/operations?tab=capacity')
         self.page.get_by_text('Live host measurements could not be verified.',exact=True).wait_for()
         self.settled('/operations?tab=maintenance')
-        self.assertIn('not configured',self.page.get_by_role('main').inner_text().lower())
+        self.assertIn('Pending administrator requests',self.page.get_by_role('main').inner_text())
         self.assertIn('RECOVERY_REQUIRED',self.page.get_by_role('main').inner_text())
         self.assertEqual(self.mutations,[])

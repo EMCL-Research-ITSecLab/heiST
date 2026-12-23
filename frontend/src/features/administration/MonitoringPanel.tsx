@@ -1,76 +1,96 @@
 import { useI18n } from '../../lib/i18n.tsx';
+import { useState } from 'react';
 import { Badge } from '../../components/ui.tsx';
+import { Switch } from '../../components/shadcn/primitives/switch';
 import { text } from '../../lib/data.ts';
 import { healthTone, monitoringView } from '../../lib/monitoring.ts';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import { DataTable } from '../../components/shadcn/DataTable.tsx';
 
 export function MonitoringPanel({ value }: { value: unknown }) {
   const { t } = useI18n();
   const health = monitoringView(value);
-  const checks = useTableView(health.checks, [
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const visible = attentionOnly
+    ? health.checks.filter((check) => check.state !== 'ok')
+    : health.checks;
+  const checks = useTableView(visible, [
     { key: 'check', label: t('monitoring.check'), value: (item) => text(item.label) },
-    { key: 'state', label: t('common.labels.state'), value: (item) => text(item.state) },
+    {
+      key: 'state',
+      label: t('common.labels.state'),
+      value: (item) => text(item.state),
+      render: (item) => (
+        <Badge indicator tone={health.historical ? 'warning' : healthTone(text(item.state))}>
+          {text(item.state, 'unknown')}
+        </Badge>
+      ),
+    },
     { key: 'evidence', label: t('monitoring.evidence'), value: (item) => text(item.summary) },
   ]);
   const at = new Date(text(health.checkedAt));
   return (
-    <section aria-label={t('monitoring.platformMonitoring')}>
-      <h3>
-        {t('monitoring.platformMonitoring') + ' '}
-        <Badge tone={healthTone(health.status)}>{health.status}</Badge>
-      </h3>
+    <section className="monitoring-section" aria-label={t('monitoring.platformMonitoring')}>
+      <header className="spread">
+        <h3>{t('monitoring.platformMonitoring')}</h3>
+        <Badge indicator tone={healthTone(health.status)}>
+          {health.status}
+        </Badge>
+      </header>
       {health.status === 'not configured' ? (
         <p>{t('monitoring.collectorSetupHint')}</p>
       ) : (
-        <p>
-          {Number.isNaN(at.getTime())
-            ? t('common.noVerifiedCollectionTimestamp')
-            : `Collected ${at.toLocaleString()}.`}
-          {' ' + t('monitoring.failedChecks') + ' '}
-          {health.failed}
-          {' ' + t('monitoring.unverifiedChecks') + ' '}
-          {health.unverified}.
-        </p>
+        <>
+          <p className="muted">
+            {Number.isNaN(at.getTime())
+              ? t('common.noVerifiedCollectionTimestamp')
+              : t('monitoring.lastCollected', { date: at.toLocaleString() })}
+          </p>
+          {health.historical ? (
+            <p role="alert" className="notice">
+              {t('monitoring.historicalEvidenceWarning')}
+            </p>
+          ) : (
+            health.checks.length > 0 && (
+              <dl className="operation-summary">
+                <div>
+                  <dt>{t('monitoring.failedCount')}</dt>
+                  <dd>
+                    <strong>{health.failed}</strong>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('monitoring.warningCount')}</dt>
+                  <dd>
+                    <strong>{health.warnings}</strong>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('monitoring.unverifiedCount')}</dt>
+                  <dd>
+                    <strong>{health.unverified}</strong>
+                  </dd>
+                </div>
+              </dl>
+            )
+          )}
+        </>
       )}
-      {health.historical && (
-        <p role="alert" className="notice">
-          {t('monitoring.historicalEvidenceWarning')}
-        </p>
-      )}
-      <p className="muted">{t('monitoring.deliveryProofExplanation')}</p>
       {health.checks.length > 0 && (
-        <details open={health.failed > 0 || health.historical}>
-          <summary>
-            {t('monitoring.monitoringChecks')}
-            {health.checks.length})
-          </summary>
-          {checks.controls}
-          <div className="table-wrap">
-            <table aria-label={t('monitoring.platformMonitoringChecks')}>
-              <thead>
-                <tr>
-                  {['check', 'state', 'evidence'].map((key) => (
-                    <SortableHeader key={key} {...checks.header(key)} />
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {checks.items.map((check) => (
-                  <tr key={text(check.id)}>
-                    <td>{text(check.label)}</td>
-                    <td>
-                      <Badge tone={health.historical ? 'warning' : healthTone(text(check.state))}>
-                        {text(check.state, 'unknown')}
-                      </Badge>
-                    </td>
-                    <td>{text(check.summary)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <>
+          <div className="mb-3">
+            <label className="inline-flex items-center gap-2">
+              <Switch checked={attentionOnly} onCheckedChange={setAttentionOnly} />
+              {t('monitoring.attentionOnly')}
+            </label>
           </div>
-        </details>
+          {checks.controls}
+          <DataTable
+            label={t('monitoring.platformMonitoringChecks')}
+            view={checks}
+            rowId={(item) => text(item.id)}
+          />
+        </>
       )}
     </section>
   );

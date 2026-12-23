@@ -1464,7 +1464,7 @@
       "id": "UPDATE-PREFLIGHT",
       "area": "rollout",
       "mode": "appliance",
-      "procedure": "Try wrong source/release/config/dependency hashes, dirty source, unsupported versions, busy students, insufficient backup space and external disks.",
+      "procedure": "Try wrong source, release or configuration hashes, dirty source, unsupported versions, active administrative work and insufficient PostgreSQL backup space.",
       "expected": "Update stops before mutation or restores service safely; unsupported dependencies never bypass the release protocol.",
       "evidence": [
         "exact source/artifact/fixture identities",
@@ -1478,8 +1478,8 @@
       "id": "UPDATE-SUCCESS",
       "area": "rollout",
       "mode": "appliance",
-      "procedure": "Roll the exact final commit and matching artifacts from the declared production baseline in an isolated restored clone.",
-      "expected": "All VM/SQL backups verify, migration ledger and source/assets/services agree, protected account/grade hashes match, release commits durably.",
+      "procedure": "Roll out the exact final commit and matching artifacts on a disposable installed Flask appliance from a supported baseline.",
+      "expected": "The PostgreSQL backup verifies, no VM archives are created, existing challenges continue running, the migration ledger and source/assets/services agree, and the release commits durably.",
       "evidence": [
         "exact source/artifact/fixture identities",
         "dated commands/screenshots/results",
@@ -1493,7 +1493,7 @@
       "area": "rollout",
       "mode": "appliance",
       "procedure": "Inject failure at every state-machine transition, migration, artifact install, service start, health check and data verification.",
-      "expected": "Before commit: verified baseline restore. After commit: finish/resume without replaying destructive work or reverting newer data.",
+      "expected": "A backup failure reopens the baseline. A deployment or migration failure keeps maintenance active. Resume can recheck a completed deployment without replaying migrations or reverting data.",
       "evidence": [
         "exact source/artifact/fixture identities",
         "dated commands/screenshots/results",
@@ -1922,21 +1922,6 @@
       ]
     },
     {
-      "id": "PILOT-TARGET-PRECOMMIT-RECOVERY",
-      "area": "platform acceptance",
-      "mode": "appliance",
-      "procedure": "Run tools/local/rehearse_platform.py on the isolation-verified legacy pilot with its explicit recovered baseline, immutable candidate and source-bound artifacts.",
-      "expected": "Candidate host/web/SQL and template adoption verify behind maintenance; an injected precommit failure triggers actual complete VM/source/configuration recovery. Candidate writers/public access never resume. This is not committed-release rollback or installer approval.",
-      "evidence": [
-        "private platform transaction journal",
-        "candidate and baseline verification",
-        "public rehearsal receipt"
-      ],
-      "sources": [
-        "tools/local/rehearse_platform.py"
-      ]
-    },
-    {
       "id": "AUTO-PLATFORM-ADMINISTRATION",
       "area": "administration",
       "mode": "automated",
@@ -2056,19 +2041,6 @@
       ],
       "sources": [
         "tests/test_pool_recovery.py"
-      ]
-    },
-    {
-      "id": "UNIT-ROLLOUT-ADMISSION",
-      "area": "rollout_admission",
-      "mode": "automated",
-      "procedure": "Run tests/test_rollout_admission.py through tools/check.py; retain its result and skip reasons.",
-      "expected": "All regression contracts in this module pass with their declared prerequisites; missing prerequisites remain explicit skips.",
-      "evidence": [
-        "portable suite results and skip reasons"
-      ],
-      "sources": [
-        "tests/test_rollout_admission.py"
       ]
     },
     {

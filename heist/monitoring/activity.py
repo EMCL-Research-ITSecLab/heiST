@@ -8,16 +8,20 @@ import requests
 from .pipeline import HTTPS
 
 
-def read(settings, machine_ids=None, *, client_factory=HTTPS, now=None):
+def read(settings, machine_ids=None, *, assignment_start=None, client_factory=HTTPS, now=None):
     now = now or datetime.now(timezone.utc)
     start = now-timedelta(minutes=15)
+    if assignment_start is not None:
+        if assignment_start.tzinfo is None:
+            raise ValueError('Assignment timestamp must include a timezone')
+        start = min(now, max(start, assignment_start))
     result = {'status': 'not configured', 'checked_at': now.isoformat(), 'since': start.isoformat(),
               'events': [], 'counts': {}, 'has_more': False, 'coverage': 'unverified'}
     if machine_ids is not None and (len(machine_ids) > 20 or any(type(i) is not int or not 0 < i < 2**31 for i in machine_ids)):
         raise ValueError('Invalid machine scope')
     if not settings.get('ACTIVITY_INDEXER_USER') or not settings.get('ACTIVITY_INDEXER_PASSWORD'):
         return result
-    if machine_ids == []:
+    if machine_ids == [] or start == now:
         return {**result, 'status': 'ready', 'counts': {'commands': 0, 'processes': 0}}
     filters = [{'range': {'timestamp': {'gte': start.isoformat(), 'lte': now.isoformat()}}},
                {'terms': {'rule.groups': ['command_executed', 'process_creation']}}]

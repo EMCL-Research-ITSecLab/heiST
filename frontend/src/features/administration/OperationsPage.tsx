@@ -1,9 +1,11 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { OperationJournalPanel } from './OperationJournalPanel.tsx';
 import { PlatformStatusPanel } from './PlatformStatusPanel.tsx';
 import { Badge, Card, Empty, PageTitle, ResourceState, Stat } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth, type Row } from '../../lib/data.ts';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import { NavLink } from '../../components/shadcn/NavLink.tsx';
+import { DataTable } from '../../components/shadcn/DataTable.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
 import { Link, useRouter } from '../../lib/router.tsx';
 import { useResource } from '../../lib/state.tsx';
@@ -42,17 +44,28 @@ export function Operations() {
     data = payload(resource.data),
     stats = row(data.stats),
     challenges = rows(data.challenges);
+  const availability = (c: Row) =>
+    truth(c.marked_for_deletion)
+      ? t('common.retiring')
+      : truth(c.is_active)
+        ? t('authoring.available')
+        : t('common.inactive');
   const table = useTableView<Row>(challenges, [
-    { key: 'name', label: t('common.labels.exercise'), value: (c) => text(c.name) },
+    {
+      key: 'name',
+      label: t('common.labels.exercise'),
+      value: (c) => text(c.name),
+      render: (c) => <Link href={`/challenge?id=${number(c.id)}`}>{text(c.name)}</Link>,
+    },
     {
       key: 'availability',
       label: t('common.labels.availability'),
-      value: (c) =>
-        truth(c.marked_for_deletion)
-          ? t('common.retiring')
-          : truth(c.is_active)
-            ? t('authoring.available')
-            : t('common.inactive'),
+      value: availability,
+      render: (c) => (
+        <Badge tone={truth(c.marked_for_deletion) ? 'warning' : truth(c.is_active) ? 'active' : ''}>
+          {availability(c)}
+        </Badge>
+      ),
     },
     {
       key: 'active',
@@ -73,21 +86,21 @@ export function Operations() {
         title={t('navigation.platformStatus')}
         description={t('operations.page.description')}
         action={
-          <button className="secondary" onClick={resource.reload}>
-            {t('artifacts.refresh')}
-          </button>
+          tab === 'overview' && (
+            <Button variant="outline" className="secondary" onClick={resource.reload}>
+              {t('artifacts.refresh')}
+            </Button>
+          )
         }
       />
-      <nav aria-label={t('operations.managementViews')} className="button-row">
+      <nav aria-label={t('operations.managementViews')} className="operation-nav">
         {managementTabs.map(([name, label]) => (
-          <Link
+          <NavLink
             key={name}
-            className={'button ' + (tab === name ? '' : 'secondary')}
-            aria-current={tab === name ? 'page' : undefined}
             href={'/operations?tab=' + name}
-          >
-            {t(label)}
-          </Link>
+            label={t(label)}
+            current={tab === name}
+          />
         ))}
       </nav>
       {tab === 'overview' && <ManagementOverview />}
@@ -122,46 +135,11 @@ export function Operations() {
           >
             {table.controls}
             {challenges.length ? (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      {['name', 'availability', 'active', 'total', 'solves'].map((key) => (
-                        <SortableHeader key={key} {...table.header(key)} />
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.items.map((c) => (
-                      <tr key={text(c.id)}>
-                        <td>
-                          <Link href={`/challenge?id=${number(c.id)}`}>{text(c.name)}</Link>
-                        </td>
-                        <td>
-                          <Badge
-                            tone={
-                              truth(c.marked_for_deletion)
-                                ? 'warning'
-                                : truth(c.is_active)
-                                  ? 'active'
-                                  : ''
-                            }
-                          >
-                            {truth(c.marked_for_deletion)
-                              ? t('common.retiring')
-                              : truth(c.is_active)
-                                ? t('authoring.available')
-                                : t('common.inactive')}
-                          </Badge>
-                        </td>
-                        <td>{number(c.active_deployments)}</td>
-                        <td>{number(c.total_deployments)}</td>
-                        <td>{number(c.solve_count)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                label={t('operations.exerciseAvailability')}
+                view={table}
+                rowId={(item) => text(item.id)}
+              />
             ) : (
               <Empty title={t('operations.noExercisesToMonitorYet')} />
             )}

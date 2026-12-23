@@ -1,3 +1,6 @@
+import { FileField } from '../../components/shadcn/FileField.tsx';
+import { Avatar } from '../../components/shadcn/Avatar.tsx';
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { AchievementIcon } from '../../components/AchievementIcon.tsx';
 import { TrainingPreferencePanel } from './TrainingPreferencePanel.tsx';
@@ -58,7 +61,7 @@ export function Profile({ username }: { username?: string }) {
       <Notice error={action.error} message={action.message} />
       <ResourceState {...resource}>
         <div className="profile-summary card">
-          <img className="avatar large" src={avatarImage(basic.avatar_url)} alt="" />
+          <Avatar large src={avatarImage(basic.avatar_url)} />
           <div>
             <h2>{text(basic.username)}</h2>
             <p className="prose">{text(basic.bio, 'Always learning. Always investigating.')}</p>
@@ -106,7 +109,7 @@ export function Profile({ username }: { username?: string }) {
                     minLength={3}
                     maxLength={20}
                   />
-                  <button disabled={action.busy}>{t('profile.saveUsername')}</button>
+                  <Button disabled={action.busy}>{t('profile.saveUsername')}</Button>
                 </form>
                 <form onSubmit={(e) => void save(e, 'update_email')}>
                   <Field
@@ -117,9 +120,9 @@ export function Profile({ username }: { username?: string }) {
                     type="email"
                     required
                   />
-                  <button className="secondary" disabled={action.busy}>
+                  <Button variant="outline" className="secondary" disabled={action.busy}>
                     {t('profile.saveEmail')}
-                  </button>
+                  </Button>
                 </form>
                 <form onSubmit={(e) => void save(e, 'update_full_name')}>
                   <Field
@@ -129,9 +132,9 @@ export function Profile({ username }: { username?: string }) {
                     defaultValue={text(basic.full_name)}
                     maxLength={30}
                   />
-                  <button className="secondary" disabled={action.busy}>
+                  <Button variant="outline" className="secondary" disabled={action.busy}>
                     {t('profile.saveName')}
-                  </button>
+                  </Button>
                 </form>
                 <form onSubmit={(e) => void save(e, 'update_bio')}>
                   <Area
@@ -141,9 +144,9 @@ export function Profile({ username }: { username?: string }) {
                     defaultValue={text(basic.bio)}
                     maxLength={500}
                   />
-                  <button className="secondary" disabled={action.busy}>
+                  <Button variant="outline" className="secondary" disabled={action.busy}>
                     {t('profile.saveBiography')}
-                  </button>
+                  </Button>
                 </form>
               </Card>
               <Card title={t('profile.aroundTheWeb')}>
@@ -166,7 +169,7 @@ export function Profile({ username }: { username?: string }) {
                     type="url"
                     defaultValue={text(basic.website_url)}
                   />
-                  <button disabled={action.busy}>{t('profile.saveLinks')}</button>
+                  <Button disabled={action.busy}>{t('profile.saveLinks')}</Button>
                 </form>
               </Card>
             </div>
@@ -175,20 +178,21 @@ export function Profile({ username }: { username?: string }) {
                 <Badge tone="active">{t('profile.openvpn')}</Badge>
                 <h3>{t('profile.takeYourWorkspaceWithYou')}</h3>
                 <p className="muted">{t('vpn.instructions')}</p>
-                <button
+                <Button
                   disabled={action.busy}
                   onClick={() =>
                     void action.run(() => post('profile', { action: 'get_vpn_config' }))
                   }
                 >
                   {t('profile.downloadVpnConfiguration')}
-                </button>
+                </Button>
               </Card>
               <Card title={t('profile.chooseYourAvatar')}>
                 <div className="avatar-options">
                   {['avatar1', 'avatar2', 'avatar3'].map((avatar) => (
-                    <button
+                    <Button
                       key={avatar}
+                      variant="outline"
                       className="secondary"
                       aria-label={t('profile.useAvatar', { avatar })}
                       disabled={action.busy}
@@ -200,7 +204,7 @@ export function Profile({ username }: { username?: string }) {
                       }
                     >
                       <img className="avatar" src={`/assets/avatars/${avatar}.png`} alt={avatar} />
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <form
@@ -211,10 +215,9 @@ export function Profile({ username }: { username?: string }) {
                     void action.run(() => post('profile', form), resource.reload);
                   }}
                 >
-                  <Field
+                  <FileField
                     label={t('profile.uploadACustomAvatarUpTo2Mib')}
                     name="avatar"
-                    type="file"
                     accept="image/png,image/jpeg,image/gif"
                     required
                     onChange={(e) => {
@@ -226,9 +229,9 @@ export function Profile({ username }: { username?: string }) {
                       );
                     }}
                   />
-                  <button className="secondary" disabled={action.busy}>
+                  <Button variant="outline" className="secondary" disabled={action.busy}>
                     {t('profile.uploadAvatar')}
-                  </button>
+                  </Button>
                 </form>
               </Card>
               <TrainingPreferencePanel />
@@ -250,14 +253,18 @@ export function Profile({ username }: { username?: string }) {
                     maxLength={72}
                     required
                   />
-                  <button disabled={action.busy}>{t('profile.changePassword')}</button>
+                  <Button disabled={action.busy}>{t('profile.changePassword')}</Button>
                 </form>
               </Card>
               <Card title={t('profile.deleteAccount')}>
                 <p className="muted">{t('profile.deletion.description')}</p>
-                <button className="danger subtle" onClick={() => setDeleting(true)}>
+                <Button
+                  variant="destructive"
+                  className="danger subtle"
+                  onClick={() => setDeleting(true)}
+                >
                   {t('profile.deleteMyAccount')}
-                </button>
+                </Button>
               </Card>
             </div>
           </div>

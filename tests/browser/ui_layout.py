@@ -83,7 +83,14 @@ class LayoutTests(BrowserFixture):
     def test_delete_dialog_can_be_cancelled_by_keyboard_without_a_mutation(self):
         self.settled('/manage-ctf')
         row = self.page.get_by_role('row').filter(has_text='The Glass Directory')
-        row.get_by_role('button', name='Delete', exact=True).focus()
+        actions = row.get_by_role('gridcell').last
+        actions.focus()
+        delete = actions.get_by_role('button', name='Delete', exact=True)
+        for _ in range(actions.get_by_role('button').count() + 1):
+            if delete.evaluate('(el) => el === document.activeElement'):
+                break
+            self.page.keyboard.press('Tab')
+        self.assertTrue(delete.evaluate('(el) => el === document.activeElement'))
         self.page.keyboard.press('Enter')
         dialog = self.page.get_by_role('dialog')
         dialog.wait_for()
@@ -91,7 +98,7 @@ class LayoutTests(BrowserFixture):
         self.page.keyboard.press('Escape')
         dialog.wait_for(state='detached')
         self.assertEqual(self.mutations, [])
-        self.assertTrue(row.get_by_role('button', name='Delete', exact=True).evaluate('(el) => el === document.activeElement'))
+        self.page.wait_for_function('(el) => el === document.activeElement', arg=delete.element_handle())
 
     def test_mobile_closed_navigation_is_not_keyboard_focusable_and_escape_returns_focus(self):
         self.page.set_viewport_size({'width': 390, 'height': 844})
@@ -114,9 +121,15 @@ class LayoutTests(BrowserFixture):
         self.settled('/manage-ctf')
         for theme in ('light', 'dark'):
             self.page.evaluate('(theme) => document.documentElement.dataset.theme = theme', theme)
-            self.page.evaluate('() => Promise.all(document.getAnimations().map(animation => animation.finished))')
+            self.page.evaluate('() => Promise.allSettled(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished))')
             failures = self.page.evaluate(r"""() => {
-              const rgb = value => value.match(/[\d.]+/g).map(Number);
+              const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+              const rgb = value => {
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillStyle = value;
+                ctx.fillRect(0, 0, 1, 1);
+                return [...ctx.getImageData(0, 0, 1, 1).data];
+              };
               const luminance = value => rgb(value).slice(0, 3).map(n => {
                 n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
               }).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
@@ -124,7 +137,7 @@ class LayoutTests(BrowserFixture):
                 let parent = el, background;
                 while (parent) {
                   background = getComputedStyle(parent).backgroundColor;
-                  if (rgb(background).length === 3 || rgb(background)[3] > 0) break;
+                  if (rgb(background)[3] > 0) break;
                   parent = parent.parentElement;
                 }
                 const foreground = luminance(getComputedStyle(el).color), back = luminance(background);

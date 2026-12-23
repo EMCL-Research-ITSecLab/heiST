@@ -1,3 +1,5 @@
+import { Button } from '../../components/shadcn/primitives/button';
+import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import {
@@ -15,7 +17,14 @@ import { Link } from '../../lib/router.tsx';
 import { request } from '../../lib/api.ts';
 import { date, number, payload, row, rows, text, truth, type Row } from '../../lib/data.ts';
 import { useAction, useResource, useSession } from '../../lib/state.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 type UserSort = 'user' | 'role' | 'sessions' | 'instance' | 'last_login';
 
@@ -89,9 +98,9 @@ export function ManageUsers() {
         eyebrow={t('routing.administration')}
         description={t('users.accountsRolesAndActiveSessions')}
         action={
-          <button className="secondary" onClick={resource.reload}>
+          <Button variant="outline" className="secondary" onClick={resource.reload}>
             {t('common.actions.refresh')}
-          </button>
+          </Button>
         }
       />
       <Notice error={action.error} message={action.message} />
@@ -125,130 +134,123 @@ export function ManageUsers() {
       <ResourceState {...resource}>
         <Card title={t('overview.accounts')}>
           {rows(data.users).length ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    {(
-                      [
-                        ['user', t('common.labels.user')],
-                        ['role', t('common.labels.role')],
-                        ['sessions', t('users.sessions')],
-                        ['instance', t('instances.instance')],
-                        ['last_login', t('users.lastSignIn')],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <SortableHeader
-                        key={key}
-                        label={label}
-                        active={sort.key === key}
-                        descending={sort.descending}
-                        onSort={() => sortBy(key)}
-                      />
-                    ))}
-                    <th>{t('common.labels.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows(data.users).map((user) => {
-                    const operation = row(user.operation);
-                    const ownAccount = user.username === session.user?.username;
-                    return (
-                      <tr key={number(user.id)}>
-                        <td>
-                          <Link href={'/profile/' + encodeURIComponent(text(user.username))}>
-                            <strong>{text(user.username)}</strong>
-                          </Link>
-                          <small className="muted account-email">{text(user.email)}</small>
-                          <small className="muted account-email">
-                            {t('common.labels.id') + ' '}
-                            {number(user.id)}
-                            {user.vpn_ip ? ` · VPN ${text(user.vpn_ip)}` : ''}
+            <Grid
+              aria-label={t('overview.accounts')}
+              sort={sort}
+              sortBy={(key) => sortBy(key as UserSort)}
+            >
+              <GridHeader>
+                {(
+                  [
+                    ['user', t('common.labels.user')],
+                    ['role', t('common.labels.role')],
+                    ['sessions', t('users.sessions')],
+                    ['instance', t('instances.instance')],
+                    ['last_login', t('users.lastSignIn')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <GridColumn key={key} id={key} isRowHeader={key === 'user'} allowsSorting>
+                    {label}
+                  </GridColumn>
+                ))}
+                <GridColumn id="actions">{t('common.labels.actions')}</GridColumn>
+              </GridHeader>
+              <GridBody>
+                {rows(data.users).map((user) => {
+                  const operation = row(user.operation);
+                  const ownAccount = user.username === session.user?.username;
+                  return (
+                    <GridRow key={number(user.id)} id={number(user.id)}>
+                      <GridCell>
+                        <Link href={'/profile/' + encodeURIComponent(text(user.username))}>
+                          <strong>{text(user.username)}</strong>
+                        </Link>
+                        <small className="muted account-email">{text(user.email)}</small>
+                        <small className="muted account-email">
+                          {t('common.labels.id') + ' '}
+                          {number(user.id)}
+                          {user.vpn_ip ? ` · VPN ${text(user.vpn_ip)}` : ''}
+                        </small>
+                      </GridCell>
+                      <GridCell>
+                        <Badge>
+                          {truth(user.is_admin) ? t('audit.administrator') : t('authoring.student')}
+                        </Badge>
+                        {truth(user.password_reset) && (
+                          <small className="account-email">
+                            {t('users.passwordChangeRequired')}
                           </small>
-                        </td>
-                        <td>
-                          <Badge>
-                            {truth(user.is_admin)
-                              ? t('audit.administrator')
-                              : t('authoring.student')}
-                          </Badge>
-                          {truth(user.password_reset) && (
-                            <small className="account-email">
-                              {t('users.passwordChangeRequired')}
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          {number(user.sessions)}
-                          {Boolean(operation.state) && (
-                            <details>
-                              <summary>
-                                {t('users.operation') + ' '}
-                                {text(operation.state)}
-                              </summary>
-                              <p className="prose">
-                                {text(operation.action)} · {text(operation.id)}
-                                <br />
-                                {t('users.scope') + ' '}
-                                {text(operation.scope)}
-                                {' ' + t('users.resource') + ' '}
-                                {number(operation.resource)}
-                              </p>
-                            </details>
-                          )}
-                        </td>
-                        <td>{user.running_challenge ? number(user.running_challenge) : '—'}</td>
-                        <td>{date(user.last_login)}</td>
-                        <td>
-                          <div className="button-row">
-                            <button
-                              className="secondary small"
-                              disabled={ownAccount}
-                              onClick={() => choose(user, 'role')}
-                            >
-                              {t('users.changeRole')}
-                            </button>
-                            <button
-                              className="secondary small"
-                              disabled={ownAccount}
-                              onClick={() => choose(user, 'password')}
-                            >
-                              {t('users.resetPassword')}
-                            </button>
-                            <button
-                              className="secondary small"
-                              disabled={ownAccount}
-                              onClick={() => choose(user, 'revoke_sessions')}
-                            >
-                              {t('users.signOutSessions')}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        )}
+                      </GridCell>
+                      <GridCell>
+                        {number(user.sessions)}
+                        {Boolean(operation.state) && (
+                          <details>
+                            <summary>
+                              {t('users.operation') + ' '}
+                              {text(operation.state)}
+                            </summary>
+                            <p className="prose">
+                              {text(operation.action)} · {text(operation.id)}
+                              <br />
+                              {t('users.scope') + ' '}
+                              {text(operation.scope)}
+                              {' ' + t('users.resource') + ' '}
+                              {number(operation.resource)}
+                            </p>
+                          </details>
+                        )}
+                      </GridCell>
+                      <GridCell>
+                        {user.running_challenge ? number(user.running_challenge) : '—'}
+                      </GridCell>
+                      <GridCell>{date(user.last_login)}</GridCell>
+                      <GridCell>
+                        <div className="button-row">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="secondary small"
+                            disabled={ownAccount}
+                            onClick={() => choose(user, 'role')}
+                          >
+                            {t('users.changeRole')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="secondary small"
+                            disabled={ownAccount}
+                            onClick={() => choose(user, 'password')}
+                          >
+                            {t('users.resetPassword')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="secondary small"
+                            disabled={ownAccount}
+                            onClick={() => choose(user, 'revoke_sessions')}
+                          >
+                            {t('users.signOutSessions')}
+                          </Button>
+                        </div>
+                      </GridCell>
+                    </GridRow>
+                  );
+                })}
+              </GridBody>
+            </Grid>
           ) : (
             <Empty title={t('users.noMatchingUsers')} />
           )}
-          <div className="button-row">
-            <button className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t('common.pagination.previous')}
-            </button>
-            <span>
-              {t('common.page') + ' '}
-              {page}
-            </span>
-            <button
-              className="secondary"
-              disabled={!truth(data.has_more)}
-              onClick={() => setPage(page + 1)}
-            >
-              {t('common.pagination.next')}
-            </button>
-          </div>
+          <Pager
+            page={page}
+            hasNext={truth(data.has_more)}
+            onPage={setPage}
+            previousLabel={t('common.pagination.previous')}
+            nextLabel={t('common.pagination.next')}
+          />
         </Card>
       </ResourceState>
       {selected && (

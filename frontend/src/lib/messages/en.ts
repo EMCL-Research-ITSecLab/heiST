@@ -7,6 +7,9 @@ export const english = {
   'tables.value': 'Value',
   'tables.size': 'Size',
   'tables.loadedRowsOnly': 'These controls apply to the loaded rows on this page.',
+  'common.dropFilesHere': 'Or drop a file here',
+  'common.unsupportedFileType': 'Choose a supported file type.',
+  'tables.noMatchingRows': 'No matching rows',
   'tables.results': '{shown} of {total} rows',
   'tables.clear': 'Clear table filters',
   'announcements.administrationCommunication': 'ADMINISTRATION / COMMUNICATION',
@@ -276,8 +279,6 @@ export const english = {
   'common.dismissReceipt': 'Dismiss receipt',
   'common.dmz': '· DMZ',
   'common.dmzStudentAccess': 'DMZ · Student access',
-  'common.doesNotCertifyTheRecordedInstalledRelease':
-    'Does not certify the recorded installed release.',
   'common.draft': 'Draft',
   'common.earned': 'Earned',
   'common.earnedAchievements': 'Earned achievements.',
@@ -333,7 +334,6 @@ export const english = {
   'common.manageYourIdentityConnectionAndAccountPreferences':
     'Manage your identity, connection and account preferences.',
   'common.markReconciled': 'Mark reconciled',
-  'common.matchesTheRecordedInstalledRelease': 'Matches the recorded installed release.',
   'common.medium': 'medium',
   'common.name': 'name',
   'common.newAnnouncement': 'New announcement',
@@ -510,10 +510,16 @@ export const english = {
   'library.searchChallenges': 'Search challenges',
   'library.sortBy': 'Sort by',
   'library.tryADifferentSearchOrCategory': 'Try a different search or category.',
+  'maintenance.pendingRequests': 'Pending administrator requests',
+  'monitoring.lastCollected': 'Collected {date}',
+  'monitoring.failedCount': 'Failed',
+  'monitoring.warningCount': 'Warnings',
+  'monitoring.unverifiedCount': 'Unverified',
+  'monitoring.attentionOnly': 'Show only checks that need attention',
+  'monitoring.warning': 'Warning',
   'maintenance.checkpointRecorded': 'Checkpoint recorded',
   'maintenance.committed': 'Committed',
   'maintenance.emptyTransactions': 'No readable release transactions recorded.',
-  'maintenance.evidenceTarget': 'Evidence target:',
   'maintenance.historyLimitHint':
     'The transaction history scan is bounded; older transactions remain on the host.',
   'maintenance.inspectBackupArchiveAndServiceEvidence':
@@ -521,18 +527,13 @@ export const english = {
   'maintenance.inspectJobs': 'Inspect jobs',
   'maintenance.maintenanceAndReleaseRecovery': 'Maintenance and release recovery',
   'maintenance.maintenanceMode': 'Maintenance mode',
-  'maintenance.pendingRequestsHint':
-    'administrator requests must finish, be cancelled or be reconciled before rollout.',
   'maintenance.phase': 'Phase',
   'maintenance.recordedRelease': 'Recorded release',
   'maintenance.recordedReleaseTransactions': 'Recorded release transactions',
   'maintenance.refreshReleaseStatus': 'Refresh release status',
   'maintenance.releaseTransactionHistoryCouldNotBeRead':
     'Release transaction history could not be read.',
-  'maintenance.rolloutExplanation':
-    'Updates and rollback run through the reviewed maintenance CLI with verified backups. This view does not deploy code or claim that a recorded checkpoint has passed a restore test.',
   'maintenance.transaction': 'Transaction',
-  'maintenance.upgradeRecoveryAcceptanceReceipt': 'Upgrade/recovery acceptance receipt:',
   'monitoring.agent': 'Agent',
   'monitoring.agentCoverageCaveat':
     ". Agent state is matched by VM ID. Command delivery and this instance's network coverage remain unverified.",
@@ -545,8 +546,6 @@ export const english = {
   'monitoring.commandAndProcessActivity': 'Command and process activity',
   'monitoring.commandEvents': 'command events ·',
   'monitoring.commandTextShortened': 'Command text shortened.',
-  'monitoring.deliveryProofExplanation':
-    'Active services do not prove that commands, events or packets reach storage. End-to-end checks remain unverified until delivery is tested.',
   'monitoring.emptyEventWindow':
     'No events received in this time window. This does not verify that collection works.',
   'monitoring.event': 'Event',
@@ -557,12 +556,12 @@ export const english = {
   'monitoring.eventSearch': 'Event search',
   'monitoring.eventWindowCaveat':
     'Received events from the last 15 minutes. Collection coverage is unverified. VM IDs can be reused; events may precede the current assignment.',
+  'monitoring.assignmentEventWindow':
+    'Shows received events from the last 15 minutes, starting at assignment activation. Collection coverage is unverified.',
   'monitoring.evidence': 'Evidence',
-  'monitoring.failedChecks': 'Failed checks:',
   'monitoring.historicalEvidenceWarning':
     'Current health is unavailable. Any checks below describe an earlier collection.',
   'monitoring.lastSeen': 'Last seen',
-  'monitoring.monitoringChecks': 'Monitoring checks (',
   'monitoring.noFailedChecks': 'No failed checks in the current monitoring receipt.',
   'monitoring.platformMonitoring': 'Platform monitoring',
   'monitoring.platformMonitoringChecks': 'Platform monitoring checks',
@@ -570,11 +569,16 @@ export const english = {
     'process events. An event can belong to both groups.',
   'monitoring.recentCommandAndProcessEvents': 'Recent command and process events',
   'monitoring.refreshActivity': 'Refresh activity',
+  'monitoring.hostActivityDelivery': 'Host activity delivery',
+  'monitoring.packetCoverage': 'Packet capture coverage',
+  'monitoring.instanceNetworks': 'Instance networks',
+  'monitoring.captureUnverified': 'Unverified',
   'monitoring.sharedPlatformSensors': 'Shared platform sensors',
   'monitoring.staleEvidenceWarning': 'Current monitoring evidence is unavailable or stale.',
-  'monitoring.unverifiedChecks': '· Unverified checks:',
   'monitoring.vm': 'VM',
   'monitoring.vmState': 'VM state',
+  'navigation.profile': 'Profile',
+  'navigation.accountMenu': 'Account menu',
   'navigation.achievements': 'Achievements',
   'navigation.announcements': 'Announcements',
   'navigation.artifacts': 'Artifacts',

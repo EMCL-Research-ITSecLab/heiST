@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, Card, Confirm, Field, Notice, ResourceState } from '../../components/ui.tsx';
@@ -31,9 +32,9 @@ export function OperationHistoryPanel({
       <Card
         title={t('operations.history.title', { scope: optionLabel(scope), id: identifier })}
         action={
-          <button className="secondary small" onClick={resource.reload}>
+          <Button variant="outline" size="sm" className="secondary small" onClick={resource.reload}>
             {t('operations.refreshHistory')}
-          </button>
+          </Button>
         }
       >
         <Notice error={action.error} message={action.message} />
@@ -98,7 +99,9 @@ export function OperationHistoryPanel({
                 {((truth(operation.managed_queue) && operation.state === 'QUEUED') ||
                   (operation.state === 'NEEDS_REVIEW' &&
                     (truth(operation.managed_queue) || row(data.current).id === operation.id))) && (
-                  <button
+                  <Button
+                    variant="outline"
+                    size="sm"
                     className="secondary small"
                     onClick={() => {
                       action.clear();
@@ -118,7 +121,7 @@ export function OperationHistoryPanel({
                     {operation.state === 'QUEUED'
                       ? t('common.cancelQueuedOperation')
                       : t('common.recordReconciliation')}
-                  </button>
+                  </Button>
                 )}
               </details>
             ))

@@ -9,11 +9,9 @@ import json
 import os
 import shlex
 from pathlib import Path, PurePosixPath
-import shutil
 import ssl
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 
@@ -151,45 +149,6 @@ def verify_runtime(config):
             raise RuntimeError('Preserved web dependency/configuration file changed: ' + name)
 
 
-def deploy():
-    with tempfile.TemporaryDirectory(prefix='heist-web-') as directory:
-        stage = Path(directory)
-        with tarfile.open(fileobj=sys.stdin.buffer, mode='r|gz') as archive:
-            for member in archive:
-                path = PurePosixPath(member.name)
-                if path.is_absolute() or '..' in path.parts or not member.isfile():
-                    raise RuntimeError('Unsafe web package member')
-                target = stage / member.name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.extractfile(member) as source, target.open('xb') as output:
-                    shutil.copyfileobj(source, output)
-                target.chmod(member.mode & 0o777)
-        metadata = json.loads((stage / 'deployment.json').read_text())
-        root = Path(metadata['root'])
-        validate_sources(metadata)
-        for name in metadata['after']:
-            source = stage / 'files' / name
-            if hashlib.sha256(source.read_bytes()).hexdigest() != metadata['after'][name]:
-                raise RuntimeError('Web package digest differs')
-        for name in metadata['before']:
-            if name not in metadata['after']:
-                (root / name).unlink()
-        for name in metadata['after']:
-            source, destination = stage / 'files' / name, root / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            temporary = destination.with_name('.' + destination.name + '.heist-new')
-            shutil.copyfile(source, temporary)
-            temporary.chmod(source.stat().st_mode & 0o777)
-            os.replace(temporary, destination)
-        environment = os.environ.copy()
-        environment['COMPOSER_ALLOW_SUPERUSER'] = '1'
-        subprocess.run(['composer', 'dump-autoload', '--no-dev', '--classmap-authoritative',
-                        '--no-interaction', '--no-scripts', '--no-plugins'],
-                       cwd=root, env=environment, check=True)
-        subprocess.run(['apache2ctl', 'configtest'], check=True)
-        subprocess.run(['systemctl', 'start', 'apache2'], check=True)
-
-
 def health(config):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
@@ -253,8 +212,6 @@ def main(action):
         print(json.dumps(runtime_hashes(json.load(sys.stdin))))
     elif action == 'legacy-role':
         print(json.dumps(legacy_database_user(json.load(sys.stdin))))
-    elif action == 'deploy':
-        deploy()
     else:
         config = json.load(sys.stdin)
         {'guard': install_guard, 'health': health, 'finish': finish, 'validate': validate_sources, 'verify-runtime': verify_runtime}[action](config)

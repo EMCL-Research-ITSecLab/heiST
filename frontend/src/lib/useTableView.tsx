@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { Button } from '../components/shadcn/primitives/button';
+import { useState, type ReactNode } from 'react';
 import { Field, Select } from '../components/ui.tsx';
 import { useI18n } from './i18n.tsx';
 import { selectTableRows, type TableColumn } from './tableView.ts';
 
 export function useTableView<T>(
   source: readonly T[],
-  columns: readonly TableColumn<T>[],
+  columns: readonly (TableColumn<T> & { render?: (item: T) => ReactNode })[],
   initialSort = '',
   options: { search?: boolean; loadedRowsOnly?: boolean } = {},
 ) {
@@ -29,16 +30,10 @@ export function useTableView<T>(
   });
   return {
     items,
-    header: (key: string) => ({
-      label: columns.find((column) => column.key === key)?.label ?? key,
-      active: sort.key === key,
-      descending: sort.descending,
-      onSort: () =>
-        setSort((previous) => ({
-          key,
-          descending: previous.key === key && !previous.descending,
-        })),
-    }),
+    columns,
+    sort,
+    sortBy: (key: string, descending: boolean) => setSort({ key, descending }),
+    columnLabel: (key: string) => columns.find((column) => column.key === key)?.label ?? key,
     controls: (
       <div className="filter-bar table-controls">
         {options.search !== false && (
@@ -72,8 +67,9 @@ export function useTableView<T>(
           />
         )}
         {(search || filterColumn) && (
-          <button
+          <Button
             type="button"
+            variant="outline"
             className="secondary"
             onClick={() => {
               setSearch('');
@@ -82,7 +78,7 @@ export function useTableView<T>(
             }}
           >
             {t('tables.clear')}
-          </button>
+          </Button>
         )}
         {options.loadedRowsOnly && (
           <p className="muted table-scope-note">{t('tables.loadedRowsOnly')}</p>

@@ -1,3 +1,4 @@
+import { Checkbox } from '../../components/shadcn/Controls.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Confirm, Field, Notice, ResourceState } from '../../components/ui.tsx';
@@ -54,11 +55,7 @@ function PoolForm({ identifier, onClose, onSaved, policy }: Props & { policy: Ro
         {' ' + t('pools.readyCopies')}
       </p>
       <label className="check">
-        <input
-          type="checkbox"
-          checked={manual}
-          onChange={(event) => setManual(event.target.checked)}
-        />
+        <Checkbox checked={manual} onChange={(event) => setManual(event.target.checked)} />
         {t('pools.useAManualPoolTarget')}
       </label>
       <Field

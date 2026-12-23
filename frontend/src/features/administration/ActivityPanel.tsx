@@ -1,10 +1,18 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, ResourceState } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth } from '../../lib/data.ts';
 import { useResource } from '../../lib/state.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function ActivityPanel({ instanceId }: { instanceId?: number }) {
   const { t } = useI18n();
@@ -12,10 +20,14 @@ export function ActivityPanel({ instanceId }: { instanceId?: number }) {
   return (
     <section aria-label={t('monitoring.commandAndProcessActivity')}>
       <h3>{t('monitoring.commandAndProcessActivity')}</h3>
-      <p className="muted">{t('monitoring.eventWindowCaveat')}</p>
-      <button className="secondary" onClick={() => setVisible(!visible)}>
+      <p className="muted">
+        {instanceId === undefined
+          ? t('monitoring.eventWindowCaveat')
+          : t('monitoring.assignmentEventWindow')}
+      </p>
+      <Button variant="outline" className="secondary" onClick={() => setVisible(!visible)}>
         {visible ? t('common.hideActivity') : t('common.loadActivity')}
-      </button>
+      </Button>
       {visible && <ActivityResults key={instanceId ?? 'all'} instanceId={instanceId} />}
     </section>
   );
@@ -63,35 +75,37 @@ function ActivityResults({ instanceId }: { instanceId?: number }) {
           {rows(data.events).length ? (
             <div>
               {events.controls}
-              <div className="table-wrap">
-                <table aria-label={t('monitoring.recentCommandAndProcessEvents')}>
-                  <thead>
-                    <tr>
-                      {['time', 'vm', 'type', 'event'].map((key) => (
-                        <SortableHeader key={key} {...events.header(key)} />
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {events.items.map((event, index) => (
-                      <tr key={index}>
-                        <td>{text(event.timestamp)}</td>
-                        <td>{number(event.machine_id)}</td>
-                        <td>{text(event.kind)}</td>
-                        <td>
-                          <p>{text(event.description)}</p>
-                          <pre className="activity-command">
-                            {text(event.command, 'Command text not supplied')}
-                          </pre>
-                          {truth(event.truncated) && (
-                            <small>{t('monitoring.commandTextShortened')}</small>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Grid
+                aria-label={t('monitoring.recentCommandAndProcessEvents')}
+                sort={events.sort}
+                sortBy={events.sortBy}
+              >
+                <GridHeader>
+                  {['time', 'vm', 'type', 'event'].map((key) => (
+                    <GridColumn key={key} id={key} isRowHeader={key === 'time'} allowsSorting>
+                      {events.columnLabel(key)}
+                    </GridColumn>
+                  ))}
+                </GridHeader>
+                <GridBody>
+                  {events.items.map((event, index) => (
+                    <GridRow key={index} id={index}>
+                      <GridCell>{text(event.timestamp)}</GridCell>
+                      <GridCell>{number(event.machine_id)}</GridCell>
+                      <GridCell>{text(event.kind)}</GridCell>
+                      <GridCell>
+                        <p>{text(event.description)}</p>
+                        <pre className="activity-command">
+                          {text(event.command, 'Command text not supplied')}
+                        </pre>
+                        {truth(event.truncated) && (
+                          <small>{t('monitoring.commandTextShortened')}</small>
+                        )}
+                      </GridCell>
+                    </GridRow>
+                  ))}
+                </GridBody>
+              </Grid>
             </div>
           ) : (
             <p>{t('monitoring.emptyEventWindow')}</p>
@@ -101,9 +115,9 @@ function ActivityResults({ instanceId }: { instanceId?: number }) {
       ) : (
         <p>{t('monitoring.eventCollectionUnavailable')}</p>
       )}
-      <button className="secondary small" onClick={resource.reload}>
+      <Button variant="outline" size="sm" className="secondary small" onClick={resource.reload}>
         {t('monitoring.refreshActivity')}
-      </button>
+      </Button>
     </ResourceState>
   );
 }

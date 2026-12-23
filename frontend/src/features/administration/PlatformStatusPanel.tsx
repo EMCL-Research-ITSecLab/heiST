@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { Badge, Card, ResourceState } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth } from '../../lib/data.ts';
@@ -5,7 +6,7 @@ import { useResource } from '../../lib/state.tsx';
 import { MonitoringPanel } from './MonitoringPanel.tsx';
 import { ActivityPanel } from './ActivityPanel.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import { DataTable } from '../../components/shadcn/DataTable.tsx';
 
 const lifecycleStates = ['PROVISIONING', 'READY', 'ASSIGNED', 'ACTIVE', 'EXPIRED', 'TERMINATING'];
 function tone(state: string) {
@@ -36,17 +37,31 @@ export function PlatformStatusPanel() {
   const storage = row(data.storage),
     lifecycle = row(data.lifecycle);
   const services = useTableView(rows(data.services), [
-    { key: 'service', label: t('common.labels.service'), value: (item) => text(item.unit) },
-    { key: 'state', label: t('common.labels.state'), value: (item) => text(item.state) },
+    {
+      key: 'service',
+      label: t('common.labels.service'),
+      value: (item) => text(item.unit),
+      render: (item) => <code>{text(item.unit)}</code>,
+    },
+    {
+      key: 'state',
+      label: t('common.labels.state'),
+      value: (item) => text(item.state),
+      render: (item) => (
+        <Badge indicator tone={tone(text(item.state))}>
+          {text(item.state, 'unknown')}
+        </Badge>
+      ),
+    },
     { key: 'detail', label: t('platform.detail'), value: (item) => text(item.detail) },
   ]);
   return (
     <Card
       title={t('platform.platformDiagnostics')}
       action={
-        <button className="secondary small" onClick={resource.reload}>
+        <Button variant="outline" size="sm" className="secondary small" onClick={resource.reload}>
           {t('platform.refreshDiagnostics')}
-        </button>
+        </Button>
       }
     >
       <ResourceState {...resource}>
@@ -128,30 +143,11 @@ export function PlatformStatusPanel() {
         <MonitoringPanel value={data.monitoring} />
         <ActivityPanel />
         {services.controls}
-        <div className="table-wrap">
-          <table aria-label={t('platform.platformServices')}>
-            <thead>
-              <tr>
-                {['service', 'state', 'detail'].map((key) => (
-                  <SortableHeader key={key} {...services.header(key)} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {services.items.map((service) => (
-                <tr key={text(service.unit)}>
-                  <td>
-                    <code>{text(service.unit)}</code>
-                  </td>
-                  <td>
-                    <Badge tone={tone(text(service.state))}>{text(service.state, 'unknown')}</Badge>
-                  </td>
-                  <td>{text(service.detail)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={t('platform.platformServices')}
+          view={services}
+          rowId={(item) => text(item.unit)}
+        />
         <h3>{t('platform.challengeInstancesAcrossThePlatform')}</h3>
         <div className="button-row">
           {lifecycleStates.map((state) => (
@@ -164,13 +160,15 @@ export function PlatformStatusPanel() {
           ))}
         </div>
         <div className="button-row">
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             className="secondary small"
             disabled={resource.loading || Boolean(resource.error)}
             onClick={() => exportDiagnostics(data)}
           >
             {t('platform.downloadDiagnosticsJson')}
-          </button>
+          </Button>
         </div>
       </ResourceState>
     </Card>

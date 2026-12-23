@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, Card, Confirm, Field, Notice, ResourceState } from '../../components/ui.tsx';
@@ -7,7 +8,14 @@ import { date, number, payload, row, rows, text, truth } from '../../lib/data.ts
 import { Link, useRouter } from '../../lib/router.tsx';
 import { useAction, useResource } from '../../lib/state.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function ExerciseHistoryPanel({ identifier, name }: { identifier: number; name: string }) {
   const { t } = useI18n();
@@ -43,7 +51,8 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
     <Card title={t('authoring.history.title', { name })}>
       <Notice error={action.error} message={action.message} />
       <p>{t('authoring.history.snapshotExplanation')}</p>
-      <button
+      <Button
+        variant="outline"
         className="secondary"
         disabled={action.busy}
         onClick={() =>
@@ -58,7 +67,7 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
         }
       >
         {t('authoring.recordCurrentRevision')}
-      </button>
+      </Button>
       <ResourceState {...resource}>
         {truth(data.has_more) && (
           <p className="notice">{t('authoring.showingTheLatest50Configurations')}</p>
@@ -66,62 +75,68 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
         {rows(data.revisions).length ? (
           <div>
             {revisions.controls}
-            <div className="table-wrap">
-              <table aria-label={t('authoring.exerciseConfigurationHistory')}>
-                <thead>
-                  <tr>
-                    {['revision', 'recorded', 'actor', 'state', 'definition'].map((key) => (
-                      <SortableHeader key={key} {...revisions.header(key)} />
-                    ))}
-                    <th>{t('common.labels.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {revisions.items.map((revision) => (
-                    <tr key={number(revision.id)}>
-                      <td>#{number(revision.id)}</td>
-                      <td>{date(revision.recorded_at)}</td>
-                      <td>{text(revision.actor, 'Deleted account')}</td>
-                      <td>
-                        <Badge>
-                          {truth(revision.is_active) ? t('common.published') : t('common.inactive')}
-                        </Badge>
-                      </td>
-                      <td>
-                        {number(revision.machines)}
-                        {' ' + t('authoring.vms') + ' '}
-                        {number(revision.networks)}
-                        {' ' + t('authoring.networksLabel')}
-                        <small>
-                          {t('authoring.sha256') + ' '}
-                          <code>{text(revision.fingerprint)}</code>
-                        </small>
-                      </td>
-                      <td>
-                        <div className="button-row">
-                          <button
-                            className="secondary small"
-                            onClick={() => setSelected(number(revision.id))}
-                          >
-                            {t('authoring.inspectRevision')}
-                          </button>
-                          <button
-                            className="secondary small"
-                            onClick={() => {
-                              action.clear();
-                              setClone(number(revision.id));
-                              setDraftName((name + ' copy').slice(0, 100));
-                            }}
-                          >
-                            {t('authoring.cloneAsDraft')}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Grid
+              aria-label={t('authoring.exerciseConfigurationHistory')}
+              sort={revisions.sort}
+              sortBy={revisions.sortBy}
+            >
+              <GridHeader>
+                {['revision', 'recorded', 'actor', 'state', 'definition'].map((key) => (
+                  <GridColumn key={key} id={key} isRowHeader={key === 'revision'} allowsSorting>
+                    {revisions.columnLabel(key)}
+                  </GridColumn>
+                ))}
+                <GridColumn id="actions">{t('common.labels.actions')}</GridColumn>
+              </GridHeader>
+              <GridBody>
+                {revisions.items.map((revision) => (
+                  <GridRow key={number(revision.id)} id={number(revision.id)}>
+                    <GridCell>#{number(revision.id)}</GridCell>
+                    <GridCell>{date(revision.recorded_at)}</GridCell>
+                    <GridCell>{text(revision.actor, 'Deleted account')}</GridCell>
+                    <GridCell>
+                      <Badge>
+                        {truth(revision.is_active) ? t('common.published') : t('common.inactive')}
+                      </Badge>
+                    </GridCell>
+                    <GridCell>
+                      {number(revision.machines)}
+                      {' ' + t('authoring.vms') + ' '}
+                      {number(revision.networks)}
+                      {' ' + t('authoring.networksLabel')}
+                      <small>
+                        {t('authoring.sha256') + ' '}
+                        <code>{text(revision.fingerprint)}</code>
+                      </small>
+                    </GridCell>
+                    <GridCell>
+                      <div className="button-row">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => setSelected(number(revision.id))}
+                        >
+                          {t('authoring.inspectRevision')}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => {
+                            action.clear();
+                            setClone(number(revision.id));
+                            setDraftName((name + ' copy').slice(0, 100));
+                          }}
+                        >
+                          {t('authoring.cloneAsDraft')}
+                        </Button>
+                      </div>
+                    </GridCell>
+                  </GridRow>
+                ))}
+              </GridBody>
+            </Grid>
           </div>
         ) : (
           <p>{t('authoring.history.emptyDescription')}</p>
@@ -188,34 +203,36 @@ function RevisionDetails({ identifier, revision }: { identifier: number; revisio
         </p>
         <p>{text(definition.description)}</p>
         {machineTable.controls}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {['vm', 'image', 'resources', 'domain'].map((key) => (
-                  <SortableHeader key={key} {...machineTable.header(key)} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {machineTable.items.map((vm) => (
-                <tr key={text(vm.name)}>
-                  <td>{text(vm.name)}</td>
-                  <td>
-                    {text(vm.ova_name)} · #{number(vm.artifact_id)}
-                  </td>
-                  <td>
-                    {number(vm.cores)}
-                    {' ' + t('authoring.vcpu') + ' '}
-                    {number(vm.ram_gb)}
-                    {' ' + t('authoring.gib')}
-                  </td>
-                  <td>{text(vm.domain_name, 'None')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Grid
+          aria-label={t('authoring.sections.machines')}
+          sort={machineTable.sort}
+          sortBy={machineTable.sortBy}
+        >
+          <GridHeader>
+            {['vm', 'image', 'resources', 'domain'].map((key) => (
+              <GridColumn key={key} id={key} isRowHeader={key === 'vm'} allowsSorting>
+                {machineTable.columnLabel(key)}
+              </GridColumn>
+            ))}
+          </GridHeader>
+          <GridBody>
+            {machineTable.items.map((vm) => (
+              <GridRow key={text(vm.name)} id={text(vm.name)}>
+                <GridCell>{text(vm.name)}</GridCell>
+                <GridCell>
+                  {text(vm.ova_name)} · #{number(vm.artifact_id)}
+                </GridCell>
+                <GridCell>
+                  {number(vm.cores)}
+                  {' ' + t('authoring.vcpu') + ' '}
+                  {number(vm.ram_gb)}
+                  {' ' + t('authoring.gib')}
+                </GridCell>
+                <GridCell>{text(vm.domain_name, 'None')}</GridCell>
+              </GridRow>
+            ))}
+          </GridBody>
+        </Grid>
         <NetworkPreview
           machines={machines.map((vm) => ({ key: text(vm.name), name: text(vm.name) }))}
           networks={networks.map((network) => ({

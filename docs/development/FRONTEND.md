@@ -10,6 +10,7 @@ and legacy PHP provisioning have been removed from the repository.
 
 - `frontend/src/features/`: screens grouped by the user task they support.
 - `frontend/src/components/`: accessible shared controls and display components.
+- `frontend/src/components/shadcn/`: app adapters and imported shadcn/ui primitives.
 - `frontend/src/lib/api.ts`: same-origin transport, CSRF, errors and downloads.
 - `frontend/src/lib/state.tsx`: session lifecycle, request cancellation and actions.
 - `frontend/src/lib/router.tsx`: navigation using the browser history API.
@@ -23,6 +24,15 @@ feedback; they do not grant permission. All mutations use the existing CSRF/sess
 checks. Never put credentials or sessions in local storage. Only theme preference
 is persisted there. Resumable upload identifiers use session storage; credentials
 and cookies never do. Render user content as text, and validate downloadable URLs.
+
+## shadcn/ui
+
+Use the official shadcn registry when adding controls. From `frontend/`, run
+`npx shadcn@latest add <component>` and import its exports from
+`@/components/shadcn/primitives/<component>`. The CLI uses `components.json`
+to place the components and resolve imports. Keep application labels, actions
+and styles in their callers. React Aria powers sortable data grids and the
+searchable artifact picker.
 
 ## Local checks
 

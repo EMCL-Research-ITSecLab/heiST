@@ -93,12 +93,14 @@ def capture(output):
                         fixture.page.get_by_role('button', name='Add machine').click()
                         machine = fixture.page.get_by_role('group', name='Machine 1', exact=True)
                         machine.get_by_label('Machine name').fill('portal')
-                        machine.get_by_label('OVA artifact').select_option('identity-portal.ova')
+                        machine.get_by_role('combobox', name='OVA artifact').fill('identity-portal')
+                        fixture.page.get_by_role('option', name='identity-portal.ova', exact=True).click()
                         machine.get_by_label('Domain name').fill('portal.lab')
                         fixture.page.get_by_role('button', name='Add machine').click()
                         directory=fixture.page.get_by_role('group',name='Machine 2',exact=True)
                         directory.get_by_label('Machine name').fill('directory')
-                        directory.get_by_label('OVA artifact').select_option('identity-directory.ova')
+                        directory.get_by_role('combobox', name='OVA artifact').fill('identity-directory')
+                        fixture.page.get_by_role('option', name='identity-directory.ova', exact=True).click()
                         directory.get_by_label('Domain name').fill('directory.lab')
                         fixture.page.get_by_role('button', name='Add network').click()
                         fixture.page.get_by_label('Network name',exact=True).fill('Entry')
@@ -121,18 +123,24 @@ def capture(output):
                         fixture.page.get_by_role('button',name='Inspect revision',exact=True).click()
                         fixture.page.get_by_role('heading',name='Revision 1',exact=True).wait_for()
                     if name in ('edit_challenge', 'exercise_history'):
-                        fixture.page.locator('dialog.management-overlay .topology-scroll').evaluate_all(
+                        dialog = fixture.page.get_by_role('dialog')
+                        if name == 'edit_challenge':
+                            dialog.get_by_label('Challenge name', exact=True).wait_for()
+                        dialog.locator('.topology-scroll').evaluate_all(
                             "elements => elements.forEach(element => { element.style.maxHeight = 'none'; element.style.overflow = 'visible'; })")
-                        dialog_height = fixture.page.locator('dialog.management-overlay').evaluate('dialog => dialog.scrollHeight')
-                        viewport['height'] = max(viewport['height'], (dialog_height * 10 + 8) // 9 + 120)
+                        dialog_height = dialog.evaluate('element => element.scrollHeight')
+                        viewport['height'] = max(viewport['height'], dialog_height + 80)
                         fixture.page.set_viewport_size(viewport)
-                        if fixture.page.locator('dialog.management-overlay').evaluate('dialog => dialog.scrollHeight > dialog.clientHeight'):
-                            raise RuntimeError('Documentation dialog is clipped: '+name)
+                        fixture.page.wait_for_function(
+                            """() => {
+                                const dialog = document.querySelector('[role="dialog"]');
+                                return dialog && dialog.scrollHeight <= dialog.clientHeight;
+                            }""")
                     if name == 'operation_history':
                         fixture.page.get_by_text('admin_rebuild',exact=False).last.click()
                     if name in ('instance_details', 'monitoring_activity'):
                         fixture.page.get_by_role('button',name='Load activity',exact=True).click()
-                        fixture.page.get_by_role('table',name='Recent command and process events').wait_for()
+                        fixture.page.get_by_role('grid',name='Recent command and process events').wait_for()
                     if name == 'collapsed_navigation':
                         fixture.page.get_by_role('button',name='Toggle navigation').click()
                     if name.startswith('german_'):

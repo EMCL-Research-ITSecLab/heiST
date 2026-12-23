@@ -13,7 +13,6 @@ def _action(name):
 INSTALL_GUARD = _action('guard')
 CAPTURE_SERVICES = _action('capture')
 QUIESCE = _action('quiesce')
-DEPLOY = _action('deploy')
 LOCAL_HEALTH = _action('health')
 FINISH = _action('finish')
 

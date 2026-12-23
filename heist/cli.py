@@ -7,9 +7,9 @@ import sys
 MODULE_COMMANDS = {
     'monitor': ('heist.monitoring.health', 'Collect read-only platform health checks'),
     'install': ('heist.installer.cli', 'Configure a clean Proxmox host'),
-    'update': ('heist.rollout.cli', 'Alias for the full-platform release controller'),
+    'update': ('heist.rollout.cli', 'Alias for the upgrade command'),
     'db': ('heist.maintenance.database', 'Back up or restore PostgreSQL'),
-    'upgrade': ('heist.rollout.cli', 'Plan, deploy or recover a full platform release'),
+    'upgrade': ('heist.rollout.cli', 'Plan, deploy or recover an application release'),
     'jobs': ('heist.platform.jobs.cli', 'Inspect or reconcile interrupted operations'),
     'expiry': ('heist.platform.challenges.expiry', 'Expire student assignments safely'),
     'api': ('heist.api.internal_serve','Run the authenticated platform API with Gunicorn'),

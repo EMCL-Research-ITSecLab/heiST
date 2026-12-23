@@ -1,3 +1,5 @@
+import { Button } from '../../components/shadcn/primitives/button';
+import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -14,7 +16,14 @@ import { Link, useRouter } from '../../lib/router.tsx';
 import { useResource } from '../../lib/state.tsx';
 import { InstanceActionDialog, type ActionSelection } from './InstanceActionDialog.tsx';
 import { InstanceDetailsPanel } from './InstanceDetailsPanel.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 
 export function ManageInstances() {
   const { t } = useI18n();
@@ -83,9 +92,9 @@ export function ManageInstances() {
         eyebrow={t('routing.administration')}
         description={t('instances.assignmentsVirtualMachinesNetworksAndRecovery')}
         action={
-          <button className="secondary" onClick={resource.reload}>
+          <Button variant="outline" className="secondary" onClick={resource.reload}>
             {t('common.actions.refresh')}
-          </button>
+          </Button>
         }
       />
       {queued && (
@@ -118,121 +127,112 @@ export function ManageInstances() {
             onChange={(event) => update('state', event.target.value)}
           />
           {query.has('template_id') && (
-            <button className="secondary" onClick={() => update('template_id', '')}>
+            <Button
+              variant="outline"
+              className="secondary"
+              onClick={() => update('template_id', '')}
+            >
               {t('instances.clearExerciseFilter')}
-            </button>
+            </Button>
           )}
         </div>
         <ResourceState {...resource}>
           {rows(data.instances).length ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    {(
-                      [
-                        ['instance', t('instances.instance')],
-                        ['challenge', t('common.labels.challenge')],
-                        ['student', t('authoring.student')],
-                        ['state', t('common.labels.state')],
-                        ['expires', t('instances.expires')],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <SortableHeader
-                        key={key}
-                        label={label}
-                        active={sort === key}
-                        descending={order === 'desc'}
-                        onSort={() => sortBy(key)}
-                      />
-                    ))}
-                    <th>{t('common.labels.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows(data.instances).map((instance) => (
-                    <tr key={number(instance.id)}>
-                      <td>{number(instance.id)}</td>
-                      <td>{text(instance.name)}</td>
-                      <td>
-                        {text(
-                          instance.username,
-                          instance.state === 'READY' && !instance.pre_assigned_user_id
-                            ? 'Warm spare'
-                            : 'Unassigned',
-                        )}
-                      </td>
-                      <td>
-                        <Badge>{text(instance.state)}</Badge>
-                      </td>
-                      <td>{text(instance.expires_at, 'Unavailable')}</td>
-                      <td>
-                        <div className="button-row">
-                          <button
-                            className="secondary small"
-                            onClick={() => update('instance', String(instance.id))}
+            <Grid
+              aria-label={t('navigation.runningChallenges')}
+              sort={{ key: sort, descending: order === 'desc' }}
+              sortBy={(key) => sortBy(key)}
+            >
+              <GridHeader>
+                {(
+                  [
+                    ['instance', t('instances.instance')],
+                    ['challenge', t('common.labels.challenge')],
+                    ['student', t('authoring.student')],
+                    ['state', t('common.labels.state')],
+                    ['expires', t('instances.expires')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <GridColumn key={key} id={key} isRowHeader={key === 'instance'} allowsSorting>
+                    {label}
+                  </GridColumn>
+                ))}
+                <GridColumn id="actions">{t('common.labels.actions')}</GridColumn>
+              </GridHeader>
+              <GridBody>
+                {rows(data.instances).map((instance) => (
+                  <GridRow key={number(instance.id)} id={number(instance.id)}>
+                    <GridCell>{number(instance.id)}</GridCell>
+                    <GridCell>{text(instance.name)}</GridCell>
+                    <GridCell>
+                      {text(
+                        instance.username,
+                        instance.state === 'READY' && !instance.pre_assigned_user_id
+                          ? 'Warm spare'
+                          : 'Unassigned',
+                      )}
+                    </GridCell>
+                    <GridCell>
+                      <Badge>{text(instance.state)}</Badge>
+                    </GridCell>
+                    <GridCell>{text(instance.expires_at, 'Unavailable')}</GridCell>
+                    <GridCell>
+                      <div className="button-row">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => update('instance', String(instance.id))}
+                        >
+                          {t('instances.inspect')}
+                        </Button>
+                        {instance.user_id ? (
+                          <>
+                            {(['release', 'rebuild'] as const).map((kind) => (
+                              <Button
+                                key={kind}
+                                variant="outline"
+                                size="sm"
+                                className="secondary small"
+                                onClick={() => setPending({ instance: number(instance.id), kind })}
+                              >
+                                {kind === 'release' ? t('common.release') : t('common.rebuild')}
+                              </Button>
+                            ))}
+                          </>
+                        ) : (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="danger small"
+                            disabled={
+                              (instance.state === 'READY' &&
+                                Boolean(instance.pre_assigned_user_id)) ||
+                              !['READY', 'EXPIRED', 'TERMINATING'].includes(text(instance.state))
+                            }
+                            onClick={() =>
+                              setPending({ instance: number(instance.id), kind: 'remove' })
+                            }
                           >
-                            {t('instances.inspect')}
-                          </button>
-                          {instance.user_id ? (
-                            <>
-                              {(['release', 'rebuild'] as const).map((kind) => (
-                                <button
-                                  key={kind}
-                                  className="secondary small"
-                                  onClick={() =>
-                                    setPending({ instance: number(instance.id), kind })
-                                  }
-                                >
-                                  {kind === 'release' ? t('common.release') : t('common.rebuild')}
-                                </button>
-                              ))}
-                            </>
-                          ) : (
-                            <button
-                              className="danger small"
-                              disabled={
-                                (instance.state === 'READY' &&
-                                  Boolean(instance.pre_assigned_user_id)) ||
-                                !['READY', 'EXPIRED', 'TERMINATING'].includes(text(instance.state))
-                              }
-                              onClick={() =>
-                                setPending({ instance: number(instance.id), kind: 'remove' })
-                              }
-                            >
-                              {t('common.actions.remove')}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                            {t('common.actions.remove')}
+                          </Button>
+                        )}
+                      </div>
+                    </GridCell>
+                  </GridRow>
+                ))}
+              </GridBody>
+            </Grid>
           ) : (
             <Empty title={t('instances.noMatchingInstances')} />
           )}
-          <div className="button-row">
-            <button
-              className="secondary"
-              disabled={page <= 1}
-              onClick={() => update('page', String(page - 1))}
-            >
-              {t('common.pagination.previous')}
-            </button>
-            <span>
-              {t('common.page') + ' '}
-              {page}
-            </span>
-            <button
-              className="secondary"
-              disabled={!truth(data.has_more)}
-              onClick={() => update('page', String(page + 1))}
-            >
-              {t('common.pagination.next')}
-            </button>
-          </div>
+          <Pager
+            page={page}
+            hasNext={truth(data.has_more)}
+            onPage={(next) => update('page', String(next))}
+            previousLabel={t('common.pagination.previous')}
+            nextLabel={t('common.pagination.next')}
+          />
         </ResourceState>
       </Card>
       {selected !== null && (

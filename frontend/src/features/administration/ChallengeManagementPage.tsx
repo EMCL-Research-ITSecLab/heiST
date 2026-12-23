@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import {
@@ -19,7 +20,14 @@ import { Link, useRouter } from '../../lib/router.tsx';
 import { useAction, useResource } from '../../lib/state.tsx';
 import { PoolEditor } from './PoolEditor.tsx';
 import { ExerciseHistoryPanel } from './ExerciseHistoryPanel.tsx';
-import { SortableHeader } from '../../components/SortableHeader.tsx';
+import {
+  Grid,
+  GridBody,
+  GridCell,
+  GridColumn,
+  GridHeader,
+  GridRow,
+} from '../../components/shadcn/DataTable.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
 import { Overlay } from '../../components/Overlay.tsx';
 import { CreateChallenge } from './ChallengeEditorPage.tsx';
@@ -140,9 +148,9 @@ export function ManageChallenges() {
                 setPage(1);
               }}
             />
-            <button className="secondary" onClick={resource.reload}>
+            <Button variant="outline" className="secondary" onClick={resource.reload}>
               {t('artifacts.refresh')}
-            </button>
+            </Button>
           </div>
           {table.controls}
           <p className="muted">
@@ -150,128 +158,141 @@ export function ManageChallenges() {
             {' ' + t('authoring.matchingExercises')}
           </p>
           {challenges.length ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    {(['name', 'category', 'availability', 'instances'] as const).map((key) => (
-                      <SortableHeader
-                        key={key}
-                        {...table.header(key)}
-                        onSort={() => {
-                          table.header(key).onSort();
-                          setPage(1);
-                        }}
-                      />
-                    ))}
-                    <th>{t('common.labels.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {challenges.map((c) => (
-                    <tr key={text(c.id)}>
-                      <td>
-                        <Link href={`/challenge?id=${number(c.id)}`}>
-                          <strong>{text(c.name)}</strong>
-                        </Link>
-                        <small>
-                          {text(c.difficulty)} · #{text(c.id)}
-                        </small>
-                      </td>
-                      <td>
-                        <Badge>{text(c.category)}</Badge>
-                      </td>
-                      <td>
-                        <Badge
-                          tone={
-                            truth(c.marked_for_deletion)
-                              ? 'warning'
-                              : truth(c.is_active)
-                                ? 'active'
-                                : ''
-                          }
-                        >
-                          {truth(c.marked_for_deletion)
-                            ? t('authoring.retired')
+            <Grid
+              aria-label={t('navigation.challenges')}
+              sort={table.sort}
+              sortBy={(key, descending) => {
+                table.sortBy(key, descending);
+                setPage(1);
+              }}
+            >
+              <GridHeader>
+                {(['name', 'category', 'availability', 'instances'] as const).map((key) => (
+                  <GridColumn key={key} id={key} isRowHeader={key === 'name'} allowsSorting>
+                    {table.columnLabel(key)}
+                  </GridColumn>
+                ))}
+                <GridColumn id="actions">{t('common.labels.actions')}</GridColumn>
+              </GridHeader>
+              <GridBody>
+                {challenges.map((c) => (
+                  <GridRow key={text(c.id)} id={text(c.id)}>
+                    <GridCell>
+                      <Link href={`/challenge?id=${number(c.id)}`}>
+                        <strong>{text(c.name)}</strong>
+                      </Link>
+                      <small>
+                        {text(c.difficulty)} · #{text(c.id)}
+                      </small>
+                    </GridCell>
+                    <GridCell>
+                      <Badge>{text(c.category)}</Badge>
+                    </GridCell>
+                    <GridCell>
+                      <Badge
+                        tone={
+                          truth(c.marked_for_deletion)
+                            ? 'warning'
                             : truth(c.is_active)
-                              ? t('authoring.available')
-                              : t('common.inactive')}
-                        </Badge>
-                      </td>
-                      <td>{number(c.active_deployments)}</td>
-                      <td>
-                        <div className="table-actions">
-                          {truth(c.marked_for_deletion) ? (
-                            <button className="secondary small" disabled>
-                              {t('common.actions.edit')}
-                            </button>
-                          ) : (
-                            <Link
-                              className="button secondary small"
-                              href={`/manage-ctf?edit=${number(c.id)}`}
-                            >
-                              {t('common.actions.edit')}
-                            </Link>
-                          )}
-                          <button
-                            className="secondary small"
-                            onClick={() => setPoolId(number(c.id))}
+                              ? 'active'
+                              : ''
+                        }
+                      >
+                        {truth(c.marked_for_deletion)
+                          ? t('authoring.retired')
+                          : truth(c.is_active)
+                            ? t('authoring.available')
+                            : t('common.inactive')}
+                      </Badge>
+                    </GridCell>
+                    <GridCell>{number(c.active_deployments)}</GridCell>
+                    <GridCell>
+                      <div className="table-actions">
+                        {truth(c.marked_for_deletion) ? (
+                          <Button variant="outline" size="sm" className="secondary small" disabled>
+                            {t('common.actions.edit')}
+                          </Button>
+                        ) : (
+                          <Link
+                            className="button secondary small"
+                            href={`/manage-ctf?edit=${number(c.id)}`}
                           >
-                            {t('authoring.configurePool')}
-                          </button>
-                          <button className="secondary small" onClick={() => setLeader(c)}>
-                            {t('authoring.leaderboard')}
-                          </button>
-                          <button
+                            {t('common.actions.edit')}
+                          </Link>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => setPoolId(number(c.id))}
+                        >
+                          {t('authoring.configurePool')}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => setLeader(c)}
+                        >
+                          {t('authoring.leaderboard')}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="secondary small"
+                          onClick={() => router.navigate('/manage-ctf?exercise=' + number(c.id))}
+                        >
+                          {t('authoring.history')}
+                        </Button>
+                        {truth(c.marked_for_deletion) ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
                             className="secondary small"
-                            onClick={() => router.navigate('/manage-ctf?exercise=' + number(c.id))}
+                            disabled={action.busy}
+                            onClick={() =>
+                              void action.run(
+                                () =>
+                                  request('/api/admin/challenges/' + text(c.id) + '/restore', {
+                                    method: 'POST',
+                                    body: {},
+                                  }),
+                                resource.reload,
+                              )
+                            }
                           >
-                            {t('authoring.history')}
-                          </button>
-                          {truth(c.marked_for_deletion) ? (
-                            <button
-                              className="secondary small"
-                              disabled={action.busy}
-                              onClick={() =>
-                                void action.run(
-                                  () =>
-                                    request('/api/admin/challenges/' + text(c.id) + '/restore', {
-                                      method: 'POST',
-                                      body: {},
-                                    }),
-                                  resource.reload,
-                                )
-                              }
-                            >
-                              {t('common.actions.restore')}
-                            </button>
-                          ) : (
-                            <button
-                              className="danger subtle small"
-                              onClick={() => {
-                                setForce(false);
-                                setDeleting(c);
-                              }}
-                            >
-                              {t('authoring.retire')}
-                            </button>
-                          )}
-                          <button
+                            {t('common.actions.restore')}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="destructive"
+                            size="sm"
                             className="danger subtle small"
                             onClick={() => {
-                              setForce(true);
+                              setForce(false);
                               setDeleting(c);
                             }}
                           >
-                            {t('common.actions.delete')}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                            {t('authoring.retire')}
+                          </Button>
+                        )}
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="danger subtle small"
+                          onClick={() => {
+                            setForce(true);
+                            setDeleting(c);
+                          }}
+                        >
+                          {t('common.actions.delete')}
+                        </Button>
+                      </div>
+                    </GridCell>
+                  </GridRow>
+                ))}
+              </GridBody>
+            </Grid>
           ) : (
             <Empty title={t('authoring.noMatchingChallenges')} />
           )}
@@ -282,7 +303,11 @@ export function ManageChallenges() {
         <PoolEditor identifier={poolId} onClose={() => setPoolId(0)} onSaved={resource.reload} />
       )}
       {selected > 0 && (
-        <Overlay title={t('authoring.history')} onClose={() => router.navigate('/manage-ctf')}>
+        <Overlay
+          drawer
+          title={t('authoring.history')}
+          onClose={() => router.navigate('/manage-ctf')}
+        >
           <ExerciseHistoryPanel
             key={selected}
             identifier={selected}
@@ -299,7 +324,7 @@ export function ManageChallenges() {
         </Overlay>
       )}
       {leader && (
-        <Overlay title={t('authoring.leaderboard')} onClose={() => setLeader(null)}>
+        <Overlay drawer title={t('authoring.leaderboard')} onClose={() => setLeader(null)}>
           <Leaderboard challenge={leader} />
         </Overlay>
       )}
@@ -350,30 +375,28 @@ function Leaderboard({ challenge }: { challenge: Row }) {
     <Card title={t('authoring.leaderboard.title', { name: text(challenge.name) })}>
       <ResourceState {...resource}>
         {table.controls}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {['rank', 'student', 'points'].map((key) => (
-                  <SortableHeader key={key} {...table.header(key)} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.items.map((entry, i) => (
-                <tr key={i}>
-                  <td>{text(entry.rank)}</td>
-                  <td>
-                    <Link href={'/profile/' + encodeURIComponent(text(entry.username))}>
-                      {text(entry.username)}
-                    </Link>
-                  </td>
-                  <td>{text(entry.total_points ?? entry.points)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Grid aria-label={t('authoring.leaderboard')} sort={table.sort} sortBy={table.sortBy}>
+          <GridHeader>
+            {['rank', 'student', 'points'].map((key) => (
+              <GridColumn key={key} id={key} isRowHeader={key === 'rank'} allowsSorting>
+                {table.columnLabel(key)}
+              </GridColumn>
+            ))}
+          </GridHeader>
+          <GridBody>
+            {table.items.map((entry, i) => (
+              <GridRow key={text(entry.username, String(i))} id={text(entry.username, String(i))}>
+                <GridCell>{text(entry.rank)}</GridCell>
+                <GridCell>
+                  <Link href={'/profile/' + encodeURIComponent(text(entry.username))}>
+                    {text(entry.username)}
+                  </Link>
+                </GridCell>
+                <GridCell>{text(entry.total_points ?? entry.points)}</GridCell>
+              </GridRow>
+            ))}
+          </GridBody>
+        </Grid>
       </ResourceState>
     </Card>
   );

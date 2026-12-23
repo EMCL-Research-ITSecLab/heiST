@@ -75,6 +75,5 @@ Keep training disabled on rollback until preference revisions and exclusion
 history have been reconciled. Restoring an older database must never silently
 re-enable a user's excluded traffic.
 
-Use the new `releases/0.4.0-rc.4.json` manifest for this schema change. Previously
-published release manifests were preserved. Full production-clone upgrade and
-rollback acceptance remain separate prerequisites for rollout.
+The schema change first shipped in `releases/0.4.0-rc.4.json`. Follow the
+[application update procedure](UPDATES.md) for a supported installed revision.

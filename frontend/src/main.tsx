@@ -1,3 +1,4 @@
+import { Button } from './components/shadcn/primitives/button';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
@@ -20,7 +21,7 @@ class ErrorBoundary extends Component<
       <main className="empty" role="alert">
         <h1>Page failed to load</h1>
         <p>Reload the page to try again.</p>
-        <button onClick={() => window.location.reload()}>Reload page</button>
+        <Button onClick={() => window.location.reload()}>Reload page</Button>
       </main>
     ) : (
       this.props.children

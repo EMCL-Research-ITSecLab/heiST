@@ -1,3 +1,5 @@
+import { Button } from '../../components/shadcn/primitives/button';
+import { Checkbox } from '../../components/shadcn/Controls.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
 import { Field, Notice } from '../../components/ui.tsx';
@@ -116,7 +118,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'reset-password'
                   maxLength={256}
                 />
                 <label className="check legal-acceptance">
-                  <input type="checkbox" name="accept_legal" value="true" required />
+                  <Checkbox name="accept_legal" value="true" required />
                   <span>
                     {t('auth.iAcceptThe') + ' '}
                     <a href={session.legal.terms_url} target="_blank" rel="noopener noreferrer">
@@ -132,14 +134,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'reset-password'
               </>
             )}
             <label className="check">
-              <input
-                type="checkbox"
-                checked={visible}
-                onChange={(e) => setVisible(e.target.checked)}
-              />
+              <Checkbox checked={visible} onChange={(e) => setVisible(e.target.checked)} />
               {t('auth.showPasswords')}
             </label>
-            <button className="full" disabled={action.busy}>
+            <Button className="full" disabled={action.busy}>
               {action.busy
                 ? t('common.pleaseWait')
                 : signup
@@ -148,7 +146,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'reset-password'
                     ? t('common.saveNewPassword')
                     : t('auth.login.title')}
               <span aria-hidden>→</span>
-            </button>
+            </Button>
           </form>
         )}
         {!reset && (

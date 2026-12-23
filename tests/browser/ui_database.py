@@ -100,7 +100,8 @@ class BrowserDatabaseTests(unittest.TestCase):
         self.assertEqual(self.errors,[])
 
     def test_signup_requires_code_and_acceptance_and_persists_the_policy_record(self):
-        self.page.get_by_role('button',name='Sign out',exact=True).click()
+        self.page.get_by_role('button',name='Account menu',exact=True).click()
+        self.page.get_by_role('menuitem',name='Sign out',exact=True).click()
         self.page.wait_for_url('**/login')
         self.page.goto(self.origin+'/signup')
         username='new_'+self.username
@@ -131,7 +132,8 @@ class BrowserDatabaseTests(unittest.TestCase):
         self.assertTrue(cookie['httpOnly'])
         self.page.reload()
         self.page.get_by_role('link',name='Communications',exact=True).wait_for()
-        self.page.get_by_role('button',name='Sign out',exact=True).click()
+        self.page.get_by_role('button',name='Account menu',exact=True).click()
+        self.page.get_by_role('menuitem',name='Sign out',exact=True).click()
         self.page.wait_for_url('**/login')
         self.page.goto(self.origin+'/dashboard')
         self.page.wait_for_url('**/login?next=*')

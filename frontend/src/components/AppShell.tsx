@@ -1,6 +1,9 @@
+import { AccountMenu } from './shadcn/AccountMenu.tsx';
+import { Button } from '../components/shadcn/primitives/button';
 import { useI18n } from '../lib/i18n.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Notice } from './ui.tsx';
+import { NavLink } from './shadcn/NavLink.tsx';
 import { post } from '../lib/api.ts';
 import { avatarImage } from '../lib/artwork.ts';
 import { Link, useRouter } from '../lib/router.tsx';
@@ -71,15 +74,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     items: readonly (readonly [string, import('../lib/messages/en.ts').MessageKey, string])[],
   ) =>
     items.map(([href, label, icon]) => (
-      <Link
+      <NavLink
         key={href}
         href={href}
-        className={router.location.split('?')[0] === href ? 'active' : ''}
-        aria-current={router.location.split('?')[0] === href ? 'page' : undefined}
-      >
-        <span aria-hidden>{icon}</span>
-        {t(label)}
-      </Link>
+        label={t(label)}
+        icon={icon}
+        current={router.location.split('?')[0] === href}
+      />
     ));
   return (
     <div className={'app' + (!mobile && collapsed ? ' navigation-collapsed' : '')}>
@@ -110,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       {mobile && open && (
-        <button
+        <Button
           className="nav-overlay"
           aria-label={t('navigation.closeNavigation')}
           onClick={() => {
@@ -121,8 +122,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       <div className="workspace">
         <header className="topbar">
-          <button
+          <Button
             ref={menu}
+            variant="ghost"
+            size="sm"
             className="icon-button menu-button"
             aria-expanded={mobile ? open : !collapsed}
             aria-controls="workspace-navigation"
@@ -130,8 +133,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => (mobile ? setOpen(!open) : setCollapsed(!collapsed))}
           >
             ☰
-          </button>
-          <span className="topbar-context">{t('navigation.heist')}</span>
+          </Button>
+
           <div className="topbar-actions">
             <select
               className="language-select"
@@ -142,40 +145,32 @@ export function AppShell({ children }: { children: ReactNode }) {
               <option value="en">English</option>
               <option value="de">Deutsch</option>
             </select>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               className="icon-button"
               onClick={() => setDark(!dark)}
               aria-label={dark ? t('common.useLightTheme') : t('common.useDarkTheme')}
             >
               {dark ? '☀' : '☾'}
-            </button>
+            </Button>
             {session.user ? (
-              <>
-                <Link className="user-chip" href="/profile">
-                  <img className="avatar" src={avatarImage(session.user.avatar)} alt="" />
-                  <span>
-                    {session.user.username}
-                    <small>
-                      {session.user.admin ? t('audit.administrator') : t('authoring.student')}
-                    </small>
-                  </span>
-                </Link>
-                <button
-                  className="secondary small"
-                  disabled={action.busy}
-                  onClick={() =>
-                    void action.run(
-                      () => post('logout', {}),
-                      async () => {
-                        await session.refresh();
-                        router.navigate('/login', true);
-                      },
-                    )
-                  }
-                >
-                  {t('auth.logout')}
-                </button>
-              </>
+              <AccountMenu
+                name={session.user.username}
+                avatar={avatarImage(session.user.avatar)}
+                role={session.user.admin ? t('audit.administrator') : t('authoring.student')}
+                busy={action.busy}
+                onProfile={() => router.navigate('/profile')}
+                onSignOut={() =>
+                  void action.run(
+                    () => post('logout', {}),
+                    async () => {
+                      await session.refresh();
+                      router.navigate('/login', true);
+                    },
+                  )
+                }
+              />
             ) : (
               <>
                 <Link href="/login">{t('auth.login.title')}</Link>

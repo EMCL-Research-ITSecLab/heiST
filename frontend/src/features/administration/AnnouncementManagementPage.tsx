@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
 import {
@@ -46,7 +47,7 @@ export function ManageAnnouncements() {
         title={t('announcements.manageAnnouncements')}
         description={t('announcements.page.description')}
         action={
-          <button onClick={() => setEditing({})}>{t('announcements.newAnnouncement')}</button>
+          <Button onClick={() => setEditing({})}>{t('announcements.newAnnouncement')}</Button>
         }
       />
       <Notice error={action.error} message={action.message} />
@@ -61,12 +62,16 @@ export function ManageAnnouncements() {
               <h2>{text(item.title)}</h2>
               <p>{text(item.short_description)}</p>
               <div className="button-row">
-                <button className="secondary" onClick={() => setEditing(item)}>
+                <Button variant="outline" className="secondary" onClick={() => setEditing(item)}>
                   {t('common.actions.edit')}
-                </button>
-                <button className="danger subtle" onClick={() => setDeleting(item)}>
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="danger subtle"
+                  onClick={() => setDeleting(item)}
+                >
                   {t('common.actions.delete')}
-                </button>
+                </Button>
               </div>
             </Card>
           ))}
@@ -117,10 +122,15 @@ export function ManageAnnouncements() {
               />
             </div>
             <div className="button-row">
-              <button disabled={action.busy}>{t('announcements.publishAnnouncement')}</button>
-              <button type="button" className="secondary" onClick={() => setEditing(null)}>
+              <Button disabled={action.busy}>{t('announcements.publishAnnouncement')}</Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="secondary"
+                onClick={() => setEditing(null)}
+              >
                 {t('common.actions.cancel')}
-              </button>
+              </Button>
             </div>
           </form>
         </Card>

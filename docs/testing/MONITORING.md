@@ -133,8 +133,8 @@ pinned source SSH host key. Healthy, failed, stale and incorrect-host-pin cases
 must alternate with successful recovery, unique job invocations and nonroot
 journal entries. The temporary service and observer private key are removed, and
 only its restricted source authorization is removed. This verifies real transport
-and deployment permissions; its **synthetic service inventory** cannot certify
-application/guest health or replace a production-clone upgrade rehearsal.
+and deployment permissions with a **synthetic service inventory**. Application
+and guest health are verified separately.
 
 For a verified offline pilot, run the real component rehearsal from an exact
 source-bound runtime:

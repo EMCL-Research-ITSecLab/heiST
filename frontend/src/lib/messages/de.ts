@@ -7,6 +7,9 @@ export const german = {
   'tables.value': 'Wert',
   'tables.size': 'Größe',
   'tables.loadedRowsOnly': 'Diese Steuerelemente gelten für die geladenen Zeilen dieser Seite.',
+  'common.dropFilesHere': 'Oder Datei hier ablegen',
+  'common.unsupportedFileType': 'Wähle einen unterstützten Dateityp.',
+  'tables.noMatchingRows': 'Keine passenden Einträge',
   'tables.results': '{shown} von {total} Zeilen',
   'tables.clear': 'Tabellenfilter zurücksetzen',
   'announcements.administrationCommunication': 'ADMINISTRATION / MITTEILUNGEN',
@@ -281,8 +284,6 @@ export const german = {
   'common.dismissReceipt': 'Nachweis ausblenden',
   'common.dmz': '· DMZ',
   'common.dmzStudentAccess': 'DMZ · Studierendenzugang',
-  'common.doesNotCertifyTheRecordedInstalledRelease':
-    'Bestätigt nicht das erfasste installierte Release.',
   'common.draft': 'Entwurf',
   'common.earned': 'Erreicht',
   'common.earnedAchievements': 'Erreichte Erfolge.',
@@ -338,7 +339,6 @@ export const german = {
   'common.manageYourIdentityConnectionAndAccountPreferences':
     'Identität, Verbindung und Kontoeinstellungen verwalten.',
   'common.markReconciled': 'Als abgeglichen markieren',
-  'common.matchesTheRecordedInstalledRelease': 'Entspricht dem erfassten installierten Release.',
   'common.medium': 'mittel',
   'common.name': 'Name',
   'common.newAnnouncement': 'Neue Mitteilung',
@@ -518,10 +518,16 @@ export const german = {
   'library.sortBy': 'Sortieren nach',
   'library.tryADifferentSearchOrCategory':
     'Versuche einen anderen Suchbegriff oder eine andere Kategorie.',
+  'maintenance.pendingRequests': 'Offene Administratoraufträge',
+  'monitoring.lastCollected': 'Erfasst am {date}',
+  'monitoring.failedCount': 'Fehlgeschlagen',
+  'monitoring.warningCount': 'Warnungen',
+  'monitoring.unverifiedCount': 'Nicht verifiziert',
+  'monitoring.attentionOnly': 'Nur prüfbedürftige Einträge anzeigen',
+  'monitoring.warning': 'Warnung',
   'maintenance.checkpointRecorded': 'Sicherungspunkt erfasst',
   'maintenance.committed': 'Übernommen',
   'maintenance.emptyTransactions': 'Keine lesbaren Release-Vorgänge erfasst.',
-  'maintenance.evidenceTarget': 'Nachweisziel:',
   'maintenance.historyLimitHint':
     'Die Verlaufssuche ist begrenzt; ältere Vorgänge verbleiben auf dem Host.',
   'maintenance.inspectBackupArchiveAndServiceEvidence':
@@ -529,18 +535,13 @@ export const german = {
   'maintenance.inspectJobs': 'Aufträge prüfen',
   'maintenance.maintenanceAndReleaseRecovery': 'Wartung und Release-Wiederherstellung',
   'maintenance.maintenanceMode': 'Wartungsmodus',
-  'maintenance.pendingRequestsHint':
-    'Administratoraufträge müssen vor dem Rollout abgeschlossen, abgebrochen oder abgeglichen werden.',
   'maintenance.phase': 'Phase',
   'maintenance.recordedRelease': 'Erfasstes Release',
   'maintenance.recordedReleaseTransactions': 'Erfasste Release-Vorgänge',
   'maintenance.refreshReleaseStatus': 'Release-Status aktualisieren',
   'maintenance.releaseTransactionHistoryCouldNotBeRead':
     'Der Verlauf der Release-Vorgänge konnte nicht gelesen werden.',
-  'maintenance.rolloutExplanation':
-    'Updates und Rollback erfolgen über die geprüfte Wartungs-CLI mit verifizierten Backups. Diese Ansicht installiert keinen Code und bestätigt keine Wiederherstellungsprüfung erfasster Sicherungspunkte.',
   'maintenance.transaction': 'Vorgang',
-  'maintenance.upgradeRecoveryAcceptanceReceipt': 'Abnahmenachweis für Upgrade/Wiederherstellung:',
   'monitoring.agent': 'Agent',
   'monitoring.agentCoverageCaveat':
     '. Der Agentenstatus wird über die VM-ID zugeordnet. Befehlsübertragung und Netzabdeckung dieser Instanz sind noch nicht verifiziert.',
@@ -553,8 +554,6 @@ export const german = {
   'monitoring.commandAndProcessActivity': 'Befehls- und Prozessaktivität',
   'monitoring.commandEvents': 'Befehlsereignisse ·',
   'monitoring.commandTextShortened': 'Befehlstext gekürzt.',
-  'monitoring.deliveryProofExplanation':
-    'Aktive Dienste belegen nicht, dass Befehle, Ereignisse oder Pakete gespeichert werden. Ende-zu-Ende-Prüfungen bleiben bis zum Übertragungstest unverifiziert.',
   'monitoring.emptyEventWindow':
     'In diesem Zeitraum wurden keine Ereignisse empfangen. Dies belegt nicht, dass die Erfassung funktioniert.',
   'monitoring.event': 'Ereignis',
@@ -565,12 +564,12 @@ export const german = {
   'monitoring.eventSearch': 'Ereignissuche',
   'monitoring.eventWindowCaveat':
     'Empfangene Ereignisse der letzten 15 Minuten. Die Erfassungsabdeckung ist nicht verifiziert. VM-IDs können wiederverwendet werden; Ereignisse können vor der aktuellen Zuweisung liegen.',
+  'monitoring.assignmentEventWindow':
+    'Zeigt empfangene Ereignisse der letzten 15 Minuten ab Aktivierung der Zuweisung. Die Erfassungsabdeckung ist nicht verifiziert.',
   'monitoring.evidence': 'Nachweis',
-  'monitoring.failedChecks': 'Fehlgeschlagene Prüfungen:',
   'monitoring.historicalEvidenceWarning':
     'Der aktuelle Zustand ist nicht verfügbar. Die folgenden Prüfungen stammen aus einer früheren Erfassung.',
   'monitoring.lastSeen': 'Zuletzt gesehen',
-  'monitoring.monitoringChecks': 'Monitoring-Prüfungen (',
   'monitoring.noFailedChecks': 'Keine fehlgeschlagenen Prüfungen im aktuellen Monitoring-Nachweis.',
   'monitoring.platformMonitoring': 'Plattformmonitoring',
   'monitoring.platformMonitoringChecks': 'Monitoring-Prüfungen der Plattform',
@@ -578,12 +577,17 @@ export const german = {
     'Prozessereignisse. Ein Ereignis kann zu beiden Gruppen gehören.',
   'monitoring.recentCommandAndProcessEvents': 'Letzte Befehls- und Prozessereignisse',
   'monitoring.refreshActivity': 'Aktivitäten aktualisieren',
+  'monitoring.hostActivityDelivery': 'Zustellung von Hostaktivitäten',
+  'monitoring.packetCoverage': 'Abdeckung der Paketerfassung',
+  'monitoring.instanceNetworks': 'Instanznetzwerke',
+  'monitoring.captureUnverified': 'Nicht verifiziert',
   'monitoring.sharedPlatformSensors': 'Gemeinsame Plattformsensoren',
   'monitoring.staleEvidenceWarning':
     'Aktuelle Monitoring-Nachweise sind nicht verfügbar oder veraltet.',
-  'monitoring.unverifiedChecks': '· Unverifizierte Prüfungen:',
   'monitoring.vm': 'VM',
   'monitoring.vmState': 'VM-Status',
+  'navigation.profile': 'Profil',
+  'navigation.accountMenu': 'Kontomenü',
   'navigation.achievements': 'Erfolge',
   'navigation.announcements': 'Mitteilungen',
   'navigation.artifacts': 'Abbilder',

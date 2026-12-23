@@ -1,3 +1,4 @@
+import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
 import { Card, Field, Notice, ResourceState, Select } from '../../components/ui.tsx';
@@ -47,7 +48,8 @@ export function GradingPanel() {
             onChange={(event) => setChallenge(event.target.value)}
           />
           <div className="button-row">
-            <button
+            <Button
+              variant="outline"
               className="secondary"
               disabled={action.busy}
               onClick={() =>
@@ -61,8 +63,9 @@ export function GradingPanel() {
               }
             >
               {t('grading.exportSubmissions')}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
               className="secondary"
               disabled={!challenge || action.busy}
               onClick={() =>
@@ -75,7 +78,7 @@ export function GradingPanel() {
               }
             >
               {t('grading.exportMoodle')}
-            </button>
+            </Button>
           </div>
           <p className="muted">{t('grading.exportInstructions')}</p>
         </Card>
@@ -111,7 +114,7 @@ export function GradingPanel() {
               minLength={10}
               maxLength={500}
             />
-            <button disabled={!challenge || action.busy}>{t('grading.submitForStudent')}</button>
+            <Button disabled={!challenge || action.busy}>{t('grading.submitForStudent')}</Button>
           </form>
         </Card>
       </ResourceState>

@@ -1,7 +1,6 @@
 """Proxmox adapter for the release state machine. No work is performed at import."""
 from contextlib import closing
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
@@ -182,15 +181,13 @@ class PVE:
         return result
 
     def preflight(self, plan, *, application=False):
-        acceptance=None
         if application:
             if plan.schema != 3 or plan.rollback or not self.browser_runtime_active():
                 raise RuntimeError('Application upgrades require an installed Flask browser runtime and a protocol 3 release')
             if self.command(['systemctl','show','--property=SubState','--value','cleanup.service']).decode().strip() not in ('exited', 'dead', 'failed'):
                 raise RuntimeError('Wait for startup cleanup to finish before upgrading')
-        elif plan.schema == 3:
-            from .admission import require
-            acceptance=require(self.config,plan)
+        elif not plan.rollback:
+            raise RuntimeError('New upgrades use the PostgreSQL-only application rollout')
         if os.geteuid()!=0 or not Path('/etc/pve/local').is_dir():
             raise RuntimeError('Rollouts require root on the declared Proxmox host')
         if sys.version_info<(3,12):raise RuntimeError('Rollout runner requires Python 3.12 or newer')
@@ -199,10 +196,6 @@ class PVE:
             raise RuntimeError('Release protocol v1 supports Proxmox VE 9 only')
         if str(self.installation.resolve())!=plan.installation or revision(self.installation,'HEAD')!=plan.source:
             raise RuntimeError('Installed source changed after planning')
-        if not application and plan.schema==3 and not plan.rollback:
-            from .vpn import inspect
-            inspect()
-            self.legacy_browser_role()
         if not plan.rollback:
             if build_plan(self.installation,plan.target,plan.manifest_path,self.config_sha256,
                           plan.ui_bundle['path'] if plan.ui_bundle else None,
@@ -258,8 +251,6 @@ class PVE:
             declared=re.search(r'(?:^|,)uuid=([^,]+)',config.get('smbios1',''))
             if not declared or str(uuid.UUID(declared[1]))!=str(uuid.UUID(actual)):
                 raise RuntimeError('SSH endpoint does not match the declared VM UUID: '+vm.role)
-            if acceptance and str(uuid.UUID(actual))!=acceptance['vm_uuids'][vm.role]:
-                raise RuntimeError('Infrastructure VM differs from the accepted production clone')
         backup=Path(self.config.backup_directory)
         if application:
             if not backup.is_dir() or backup.is_symlink():
@@ -616,59 +607,20 @@ class PVE:
             transaction.save(replaced_shims=replaced)
         self.command(['git','-C',self.installation,'checkout','--detach',commit])
 
-    def deploy(self,transaction):
-        application = transaction.data.get('kind') == 'application'
-        self._checkout(transaction,transaction.plan.target)
-        self._host_guard()
-        if not application:
-            self.start_vms()
-        plan=transaction.plan
-        if plan.schema == 3:
-            from .browser_deployment import deploy
-            deploy(self, transaction)
-            if not application:
-                from .vpn import configure
-                configure(transaction)
-            return
-        before={name:hashlib.sha256(blob(self.installation,plan.source,'webserver/html/'+name)).hexdigest() for name in plan.web_before}
-        after={name:hashlib.sha256(blob(self.installation,plan.target,'webserver/html/'+name)).hexdigest() for name in plan.web_after}
-        directory=Path(transaction.data['backup_directory'])
-        archive_path=directory/'web-source.tar.gz'
-        with tarfile.open(archive_path,'w:gz') as archive:
-            data=json.dumps({'root':self.config.web_root,'before':before,'after':after}).encode()
-            member=tarfile.TarInfo('deployment.json');member.size=len(data);member.mode=0o600;archive.addfile(member,io.BytesIO(data))
-            for name in plan.web_after:
-                data=blob(self.installation,plan.target,'webserver/html/'+name)
-                member=tarfile.TarInfo('files/'+name);member.size=len(data);member.mode=0o644;archive.addfile(member,io.BytesIO(data))
-        with archive_path.open('rb') as stream:
-            self.config.vm('web').ssh.run(['python3','-c',web.DEPLOY],stdin=stream,timeout=600)
-        if plan.ui_bundle:
-            payload = Path(transaction.data['ui_bundle_checkpoint']).read_bytes()
-            if ui_assets.digest(payload) != plan.ui_bundle['sha256']:
-                raise RuntimeError('Checkpointed frontend bundle checksum differs')
-            ui_assets.inspect_bundle(payload, plan.target)
-            program = UI_AGENT
-            program += '\nmain(' + repr(['install', '--bundle', '-', '--commit', plan.target, '--web-root', self.config.web_root]) + ')\n'
-            self.config.vm('web').ssh.run(['python3', '-c', program], input=payload, timeout=600)
-        self.command(['systemctl','start','backend'])
+    def deploy(self, transaction):
+        from .browser_deployment import deploy
 
-    def migrate(self,transaction):
-        # Never retry a migration after an ambiguous failure. Recovery owns that decision.
-        if transaction.plan.schema == 3:
-            from .browser_deployment import credentials
-            secret = credentials(transaction)
-            legacy=transaction.data.get('legacy_browser_role')
-            if legacy is not None:
-                from .browser_configuration import legacy_database_role
-                if legacy_database_role(self.installation,self.environment,transaction.data['preserved_files'])!=legacy:
-                    raise RuntimeError('Legacy PHP database-role settings changed during maintenance')
-            migrate(self.database,transaction.plan,web_role=secret['role'],web_password=secret['password'],previous_web_role=transaction.data.get('previous_browser_role'),legacy_web_role=legacy)
-            if transaction.data.get('kind') != 'application':
-                environment = {**os.environ, 'HEIST_BACKEND_ENV': str(self.config.backend_env), 'HEIST_MAINTENANCE_FILE': str(self.marker)}
-                subprocess.run([str(self.installation/'.venv/bin/python'), '-m', 'heist.platform.cleanup'],
-                               cwd=self.installation, env=environment, check=True, capture_output=True, timeout=300)
-        else:
-            migrate(self.database,transaction.plan)
+        self._checkout(transaction, transaction.plan.target)
+        self._host_guard()
+        deploy(self, transaction)
+
+    def migrate(self, transaction):
+        # Recovery owns ambiguous migration failures.
+        from .browser_deployment import credentials
+
+        secret = credentials(transaction)
+        migrate(self.database, transaction.plan, web_role=secret['role'], web_password=secret['password'],
+                previous_web_role=transaction.data.get('previous_browser_role'))
 
     def verify_web_runtime(self, transaction):
         if self.browser_runtime_active():

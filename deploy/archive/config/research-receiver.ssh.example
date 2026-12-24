@@ -1,0 +1,9 @@
+Host heist-research-receiver
+    HostName archive.example.invalid
+    User heist-research-archive
+    IdentityFile /etc/heist/research-receiver_ed25519
+    UserKnownHostsFile /etc/heist/research_known_hosts
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    BatchMode yes
+    RequestTTY no

@@ -6,6 +6,7 @@ Full-page captures in both themes, using synthetic records. Click a file to insp
 |---|---|---|
 | Landing | [Light](landing_light.png) | [Dark](landing_dark.png) |
 | Dashboard | [Light](dashboard_light.png) | [Dark](dashboard_dark.png) |
+| Student Dashboard | [Light](student_dashboard_light.png) | [Dark](student_dashboard_dark.png) |
 | Explore | [Light](explore_light.png) | [Dark](explore_dark.png) |
 | Deploy Challenge | [Light](deploy_challenge_light.png) | [Dark](deploy_challenge_dark.png) |
 | Profile | [Light](profile_light.png) | [Dark](profile_dark.png) |
@@ -32,6 +33,8 @@ Full-page captures in both themes, using synthetic records. Click a file to insp
 | Monitoring Activity | [Light](monitoring_activity_light.png) | [Dark](monitoring_activity_dark.png) |
 | Users | [Light](users_light.png) | [Dark](users_dark.png) |
 | Instances | [Light](instances_light.png) | [Dark](instances_dark.png) |
+| Research Attempts | [Light](research_attempts_light.png) | [Dark](research_attempts_dark.png) |
+| Research Recording | [Light](research_recording_light.png) | [Dark](research_recording_dark.png) |
 | Instance Details | [Light](instance_details_light.png) | [Dark](instance_details_dark.png) |
 | Login | [Light](login_light.png) | [Dark](login_dark.png) |
 | Signup | [Light](signup_light.png) | [Dark](signup_dark.png) |

@@ -17,6 +17,8 @@ from .repository import Repository
 def create_app(config=None, *, repository_factory=None, internal_client_factory=None, clock=None):
     app = Flask(__name__, static_folder=None)
     app.config.update(WEB_SESSION_SECRET=os.environ.get('WEB_SESSION_SECRET'), REGISTRATION_ENABLED=os.environ.get('HEIST_REGISTRATION_ENABLED','true')=='true',
+                      RESEARCH_CATALOG_ENABLED=os.environ.get('HEIST_RESEARCH_CATALOG_ENABLED')=='1',
+                      RESEARCH_EXPORT_SSH_CONFIG=os.environ.get('HEIST_RESEARCH_EXPORT_SSH_CONFIG'),
                       LECTURE_SIGNUP_TOKEN=os.environ.get('LECTURE_SIGNUP_TOKEN',''),
                       IMPRINT_URL=os.environ.get('HEIST_IMPRINT_URL',legal.IMPRINT_URL),PRIVACY_URL=os.environ.get('HEIST_PRIVACY_URL',legal.PRIVACY_URL),
                       TERMS_URL=os.environ.get('HEIST_TERMS_URL',legal.TERMS_URL),
@@ -41,7 +43,7 @@ def create_app(config=None, *, repository_factory=None, internal_client_factory=
     app.extensions['clock'] = clock or (lambda: datetime.now(timezone.utc))
     app.extensions['dummy_password_hash'] = hash_password('non-account-timing-placeholder')
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
-    from . import administration, artifacts, auth, authoring, challenges, context, grading, health, learning, media, profiles
+    from . import administration, artifacts, auth, authoring, challenges, context, grading, health, learning, media, profiles, research
     app.register_blueprint(health.blueprint,url_prefix='/api')
     app.register_blueprint(auth.blueprint, url_prefix='/api')
     app.register_blueprint(learning.blueprint, url_prefix='/api')
@@ -49,6 +51,7 @@ def create_app(config=None, *, repository_factory=None, internal_client_factory=
     app.register_blueprint(profiles.blueprint, url_prefix='/api')
     app.register_blueprint(challenges.blueprint, url_prefix='/api')
     app.register_blueprint(administration.blueprint, url_prefix='/api')
+    app.register_blueprint(research.blueprint, url_prefix='/api')
     app.register_blueprint(authoring.blueprint, url_prefix='/api')
     app.register_blueprint(artifacts.blueprint, url_prefix='/api')
     app.before_request(context.initialize_request)

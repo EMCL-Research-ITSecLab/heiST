@@ -24,7 +24,9 @@ def responses():
           'transactions':[{'id':'20261101-rehearsal','version':'0.4.0-rc.5','phase':'RECOVERY_REQUIRED','checkpoint_recorded':True,'committed':False}]}),
         'admin/overview':data({'counts':{'users':42,'administrators':2,'assigned_users':5,'published':2,'machines':12,'networks':8,'allocated_ram_gb':26,'allocated_cores':20,'available_images':6},
           'host':{'status':'ready','cores':16,'cpu_percent':21.5,'memory_used_bytes':40*1024**3,'memory_total_bytes':64*1024**3,'root_used_bytes':128*1024**3,'root_total_bytes':400*1024**3},
-          'lifecycle':{'READY':2,'ACTIVE':5,'EXPIRED':1},'training':{'accounts':42,'opted_out':7,'eligible':35,'capture_status':'disabled','export_status':'disabled','reason':'Capture/export and revocation acceptance are unfinished'},
+          'lifecycle':{'READY':2,'ACTIVE':5,'EXPIRED':1},'training':{'accounts':42,'opted_out':7,'eligible':35,'capture_status':'receiving','export_status':'configured',
+                     'streams':[{'kind':'host-events','assigned_sources':5,'reporting_sources':2},
+                                {'kind':'packets','assigned_sources':4,'reporting_sources':3}]},
           'exercises':[{'id':4,'name':'The Glass Directory','owner':'investigator','is_active':True,'ready_to_launch':True,'machines':2,'instances':3,'ready_pool':2,'ram_per_instance':4,'pool_revision':0,'pool_size':0,'pool_override':False}]}),
         'admin/audit':data({'events':[{'id':1,'recorded_at':'2026-11-01T10:00:00Z','action':'updated','actor':'investigator','resource_id':4,'revision_id':1}],'page':1,'has_more':False}),
         'admin/jobs/user/2':data({'current':{'state':'SUCCEEDED'},'operations':[{'id':'a'*32,'scope':'user','resource':2,'action':'launch_challenge','state':'SUCCEEDED','actor':1,'started':'2026-11-01T10:00:00Z','finished':'2026-11-01T10:00:20Z','stage':'completed','events':[{'stage':'completed','at':'2026-11-01T10:00:20Z'}]},
@@ -46,7 +48,21 @@ def responses():
         'admin/pools/4':data({'id':4,'name':'The Glass Directory','is_active':True,'ready_to_launch':True,'marked_for_deletion':False,
           'pool_override':False,'pool_size':6,'pool_revision':0,'ready_pool':2,'ram_per_instance':4}),
         'profile/training-preference': data({'opted_out':False,'revision':1}),
+        'research/attempts': data({'attempts':[
+            {'attempt_id':'102','instance_id':'101','exercise_id':'4','exercise_name':'The Glass Directory',
+             'started_at':'2026-11-01T10:00:00Z','ended_at':None,'recording':'unavailable','may_delete':False},
+            {'attempt_id':'91','instance_id':'99','exercise_id':'4','exercise_name':'The Glass Directory',
+             'started_at':'2026-11-01T09:00:00Z','ended_at':'2026-11-01T09:30:00Z','recording':'available','may_delete':True},
+        ],'next_before':None}),
+        'research/attempts/91/recording': data({'state':'available','coverage':'measured','may_export':False,'streams':[
+            {'kind':'host-events','expected_sources':3,'reporting_sources':2,'chunks':12,'records':'1479','dropped':'0',
+             'first_at':'2026-11-01T09:00:15Z','last_at':'2026-11-01T09:29:16Z'},
+            {'kind':'packets','expected_sources':2,'reporting_sources':2,'chunks':18,'records':'34218','dropped':'37',
+             'first_at':'2026-11-01T09:00:04Z','last_at':'2026-11-01T09:29:50Z'},
+        ]}),
+        'admin/research/retention': data({'days':None,'revision':0}),
         'admin/monitoring/activity': data({'status':'ready','checked_at':'2026-11-01T10:05:00Z',
+            'timeline':[{'at':'2026-11-01T10:04:00Z','commands':1,'processes':1}],
             'counts':{'commands':1,'processes':1},'coverage':'unverified','has_more':False,'events':[
                 {'machine_id':100000101,'timestamp':'2026-11-01T10:04:30Z','kind':'command','description':'Bash command received','command':'id','truncated':False},
                 {'machine_id':100000101,'timestamp':'2026-11-01T10:04:20Z','kind':'process','description':'Process created','command':'/usr/bin/hostname','truncated':False}]}),
@@ -63,6 +79,12 @@ def responses():
         'admin/challenges': data({'challenges': challenges, 'stats': {'total_challenges': 3, 'active_challenges': 2, 'active_deployments': 5, 'total_deployments': 72, 'avg_completion_minutes': 48}}),
         'explore': data({'challenges': challenges[:2], 'pagination': {'total_pages': 1, 'total_items': 2}}),
         'dashboard': data({'news':[{'id':1,'title':'Lecture exercises','short_description':'The identity lab is available. Check the challenge library before the next session.','importance':'important','category':'events','author':'heiST tutors','created_at':'2026-11-01T09:00:00Z'}],'user': {'username': 'investigator', 'points': 1250, 'rank': 4}, 'progress': {'solved': 5, 'success_rate': 83}, 'challenges': challenges[:2], 'activity': activity, 'timeline': {'labels': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 'points': [50, 150, 75, 200, 150]}}),
+        'dashboard?data_type=timeline&range=month': data({
+            'labels':['2026-10-30','2026-10-31','2026-11-01'],'points':[200,0,150],
+        }),
+        'dashboard?data_type=timeline&range=year': data({
+            'labels':['2026-09','2026-10','2026-11'],'points':[275,450,525],
+        }),
         'challenge': {'success': True, 'challenge': {**challenges[0], 'creator_username': 'heiST tutors', 'challenge_status': {'challenge_status': 'running'}, 'remaining_seconds': 3600, 'remaining_extensions': 2, 'challenge_points': 450, 'flags_total': 3, 'flags_submitted': 1, 'entrypoints': ['https://portal.identity.lab', '10.10.42.0/24'], 'hint': 'Begin with the portal. Document what each account can access.', 'leaderboard': [{'username': 'investigator', 'rank': 1, 'total_seconds': 2700}]}},
         'profiles/investigator': data({'profile':{'username':'investigator','full_name':'Alex Investigator','bio':'Learning how identity, permissions and evidence fit together.','total_points':1250,'solved_count':5},'stats':{'rank':4},'badges':[{'id':1,'name':'Web Warrior','earned':True}],'activity':activity}),
         'profile': data({'basic': {'username': 'investigator', 'full_name': 'Alex Investigator', 'bio': 'Learning how identity, permissions and evidence fit together.'}, 'stats': {'points': 1250, 'solved': 5}, 'activity': activity}),
@@ -76,6 +98,15 @@ def responses():
         ]}, 'database': 'ready', 'maintenance': False, 'source_version': '0.3.0', 'services': [{'unit': 'backend.service', 'state': 'active', 'detail': 'running'}, {'unit': 'cleanup.service', 'state': 'active', 'detail': 'startup reconciliation complete'}, {'unit': 'pool_manager.service', 'state': 'active', 'detail': 'running'}], 'archive': {'status': 'success', 'last_success_at': '2026-11-01T10:00:00Z', 'counters': {'verified': 24, 'copied': 3}}, 'lifecycle': {'ACTIVE': 5, 'READY': 2}, 'release': {'version': '0.3.0'}, 'storage': {'used_percent': 32, 'free_bytes': 128*1024**3}, 'checked_at': '2026-11-01T10:05:00Z'}),
     }
 
+    result['dashboard']['data'].update(
+        active_challenge={'id':4,'name':'The Glass Directory','category':'web','difficulty':'medium',
+                          'remaining_seconds':2715,'current_attempt_started_at':'2026-11-01T10:00:00Z'},
+        badges=result['badges']['data']['badges'][:4],
+        activity=activity+[
+            {'id':2,'title':'Web Warrior earned','description':'Achievement','created_at':'2026-10-31T12:00:00Z','time_ago':'Yesterday'},
+            {'id':3,'title':'Packet Trail solved','description':'Network forensics · 200 points','created_at':'2026-10-30T14:00:00Z','time_ago':'Friday'},
+        ],
+    )
     detail=result['admin/instances/101']['data']
     detail.update(challenge_template_id=4,subnet='10.128.42.0/28',activated_at='2026-11-01T09:05:00Z',expires_at='2026-11-01T11:00:00Z')
     for vm in detail['machines']:vm.update(cores=1,ram_gb=2,ad_role='none')

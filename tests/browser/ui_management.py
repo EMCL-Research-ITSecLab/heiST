@@ -7,6 +7,69 @@ from tests.browser.showcase_data import responses
 
 
 class ManagementBrowserTests(BrowserFixture):
+    def test_research_policy_previews_and_recording_deletion_stays_pending(self):
+        self.settled('/research-attempts')
+        self.page.get_by_text('Keep recordings indefinitely.', exact=True).wait_for()
+        self.page.get_by_label('Retention in days (leave blank to keep indefinitely)').fill('30')
+        self.page.get_by_role('button', name='Preview change', exact=True).click()
+        dialog = self.page.get_by_role('dialog', name='Review retention change')
+        dialog.get_by_text('#91', exact=True).wait_for()
+        self.assertEqual(self.mutations[-1][0], 'admin/research/retention/preview')
+        dialog.get_by_role('button', name='Apply', exact=True).click()
+        self.page.get_by_text('Keep recordings for 30 days after an attempt ends.', exact=True).wait_for()
+        self.assertEqual(json.loads(self.mutations[-1][1]), {'days':30,'fingerprint':'b'*64})
+
+        self.page.get_by_role('button', name='Delete recording', exact=True).click()
+        dialog = self.page.get_by_role('dialog', name='Delete recording')
+        dialog.get_by_role('button', name='Queue deletion', exact=True).click()
+        self.page.get_by_text('Deletion pending', exact=True).wait_for()
+        self.assertEqual(self.mutations[-1][0], 'research/attempts/91/recording')
+        self.assertEqual(json.loads(self.mutations[-1][1]), {'confirm_attempt':'91'})
+        self.assertEqual(self.page.get_by_text('Deleted', exact=True).count(), 0)
+
+    def test_research_viewer_browses_attempts_but_only_admin_manages_grants(self):
+        self.role = 'research_viewer'
+        self.settled('/research-attempts')
+        table = self.page.get_by_role('table', name='Research attempts')
+        table.get_by_text('#102', exact=True).wait_for()
+        self.assertEqual(self.page.get_by_role('heading', name='Manage research access').count(), 0)
+        self.page.get_by_label('Exercise name or attempt ID').fill('glass')
+        self.page.get_by_role('button', name='Filter', exact=True).click()
+        self.page.wait_for_function(
+            "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('q=glass'))")
+
+        self.role = 'admin'
+        self.settled('/research-attempts')
+        self.page.get_by_label('User ID', exact=True).fill('2')
+        self.page.get_by_label('Exercise ID', exact=True).fill('4')
+        self.page.get_by_label('Permission', exact=True).select_option('training_operator')
+        self.page.get_by_role('button', name='Apply', exact=True).click()
+        self.page.get_by_text('Changes saved.', exact=True).wait_for()
+        endpoint, body, headers = self.mutations[-1]
+        self.assertEqual(endpoint, 'admin/research/grants')
+        self.assertEqual(json.loads(body), {'user_id':'2','exercise_id':'4',
+                                            'permission':'training_operator','enabled':True})
+        self.assertEqual(headers['x-csrf-token'], 'a'*64)
+
+    def test_research_inspection_opens_over_attempts_and_reports_coverage(self):
+        self.role = 'research_viewer'
+        self.settled('/research-attempts')
+        row = self.page.get_by_role('row').filter(has_text='#91')
+        opener = row.get_by_role('button', name='Inspect recording')
+        opener.click()
+        dialog = self.page.get_by_role('dialog', name='Recording for attempt #91')
+        table = dialog.get_by_role('table', name='Capture stream')
+        table.get_by_role('row').filter(has_text='Host events').get_by_text('2 / 3').wait_for()
+        table.get_by_role('row').filter(has_text='Network packets').get_by_text('37', exact=True).wait_for()
+        self.assertEqual(dialog.get_by_role('link', name='Download private dataset (.tar.zst)').count(), 0)
+        dialog.get_by_role('button', name='Close', exact=True).click()
+        opener.focus()
+        self.responses['research/attempts/91/recording']['data']['may_export'] = True
+        opener.click()
+        link = dialog.get_by_role('link', name='Download private dataset (.tar.zst)')
+        link.wait_for()
+        self.assertEqual(link.get_attribute('href'), '/api/research/attempts/91/export')
+
     def setUp(self):
         super().setUp()
         self.role='admin'

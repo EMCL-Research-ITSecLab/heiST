@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/shadcn/primitives/table';
 import { Button } from '../../components/shadcn/primitives/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
@@ -41,6 +50,11 @@ function ActivityResults({ instanceId }: { instanceId?: number }) {
   );
   const data = payload(resource.data),
     counts = row(data.counts);
+  const timeline = rows(data.timeline);
+  const timelineMaximum = Math.max(
+    1,
+    ...timeline.flatMap((sample) => [number(sample.commands), number(sample.processes)]),
+  );
   const events = useTableView(
     rows(data.events),
     [
@@ -72,6 +86,42 @@ function ActivityResults({ instanceId }: { instanceId?: number }) {
             {number(counts.processes)}
             {' ' + t('monitoring.processEventsAnEventCanBelongToBothGroups')}
           </p>
+          {timeline.length > 0 && (
+            <div>
+              <Table>
+                <TableCaption className="py-2 text-left font-semibold">
+                  {t('monitoring.activityByMinute')}
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">{t('common.labels.time')}</TableHead>
+                    <TableHead scope="col">{t('monitoring.commandCounts')}</TableHead>
+                    <TableHead scope="col">{t('monitoring.processCounts')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {timeline.map((sample) => (
+                    <TableRow key={text(sample.at)}>
+                      <TableHead scope="row">{text(sample.at).slice(11, 16)} UTC</TableHead>
+                      {(['commands', 'processes'] as const).map((kind) => (
+                        <TableCell key={kind}>
+                          <span>{number(sample[kind])}</span>
+                          <span className="mt-1 block h-1 rounded bg-line" aria-hidden="true">
+                            <span
+                              className="block h-full rounded bg-accent"
+                              style={{
+                                width: `${(100 * number(sample[kind])) / timelineMaximum}%`,
+                              }}
+                            />
+                          </span>
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
           {rows(data.events).length ? (
             <div>
               {events.controls}

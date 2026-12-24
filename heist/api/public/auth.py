@@ -44,8 +44,12 @@ def user_result():
     from .media import public_url
     if not g.user:
         return None
-    return {'username': g.user['username'], 'avatar_url': public_url(g.user.get('avatar_url', '/assets/avatars/avatar1.png')),
-            'is_admin': g.user.get('is_admin') is True}
+    result = {'username': g.user['username'],
+              'avatar_url': public_url(g.user.get('avatar_url', '/assets/avatars/avatar1.png')),
+              'is_admin': g.user.get('is_admin') is True}
+    if current_app.config['RESEARCH_CATALOG_ENABLED']:
+        result['research_access'] = repository().scalar('web_research_access', g.user['id']) is True
+    return result
 
 
 @blueprint.get('/site')

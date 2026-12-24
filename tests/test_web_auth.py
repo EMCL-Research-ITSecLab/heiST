@@ -77,6 +77,65 @@ class PublicAuthenticationTests(unittest.TestCase):
         self.assertEqual(first.json, second.json)
         self.assertNotIn('password_hash', str(first.json))
 
+    def test_dashboard_shows_only_the_actual_assigned_lab_deadline(self):
+        self.login()
+        self.assertIsNone(self.request('dashboard').json['data']['active_challenge'])
+        with closing(self.psycopg2.connect(**self.settings)) as connection, connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""INSERT INTO challenge_templates(name,category,difficulty,creator_id)
+                    VALUES ('Dashboard timing fixture','web','easy',%s) RETURNING id""", (self.user_id,))
+                template = cursor.fetchone()[0]
+                cursor.execute("""INSERT INTO challenges(challenge_template_id,subnet,lifecycle_state)
+                    VALUES (%s,NULL,'ASSIGNED') RETURNING id""", (template,))
+                instance = cursor.fetchone()[0]
+                cursor.execute('UPDATE users SET running_challenge=%s WHERE id=%s', (instance,self.user_id))
+            connection.commit()
+            assigned = self.request('dashboard').json['data']['active_challenge']
+            self.assertEqual(assigned['id'], template)
+            self.assertIsNone(assigned['remaining_seconds'])
+            with connection.cursor() as cursor:
+                cursor.execute("""UPDATE challenges SET lifecycle_state='ACTIVE',
+                    expires_at=CURRENT_TIMESTAMP+INTERVAL '30 minutes' WHERE id=%s""", (instance,))
+            connection.commit()
+            active = self.request('dashboard').json['data']['active_challenge']
+            self.assertLessEqual(active['remaining_seconds'], 1800)
+            self.assertGreater(active['remaining_seconds'], 1740)
+            with connection.cursor() as cursor:
+                cursor.execute("""UPDATE challenges SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 minute'
+                    WHERE id=%s""", (instance,))
+            connection.commit()
+            self.assertEqual(self.request('dashboard').json['data']['active_challenge']['remaining_seconds'], 0)
+
+    def test_research_catalog_feature_and_session_permissions(self):
+        self.login()
+        self.assertEqual(self.request('research/attempts').status_code, 404)
+        self.app.config['RESEARCH_CATALOG_ENABLED'] = True
+        self.assertFalse(self.bootstrap().json['data']['user']['research_access'])
+        self.assertEqual(self.request('research/attempts').status_code, 403)
+        grant = {'user_id': self.user_id, 'exercise_id': 1, 'permission': 'viewer', 'enabled': True}
+        self.assertEqual(self.request('admin/research/grants', 'POST', json=grant).status_code, 403)
+        self.update_user('is_admin=TRUE')
+        self.assertTrue(self.bootstrap().json['data']['user']['research_access'])
+        self.assertEqual(self.request('research/attempts?state=unknown').status_code, 400)
+        result = self.request('research/attempts').json['data']
+        self.assertEqual(result, {'attempts': [], 'next_before': None})
+
+    def test_research_retention_api_requires_current_preview_and_admin(self):
+        self.login()
+        self.app.config['RESEARCH_CATALOG_ENABLED'] = True
+        route = 'admin/research/retention'
+        self.assertEqual(self.request(route).status_code, 403)
+        self.update_user('is_admin=TRUE')
+        self.assertEqual(self.request(route).json['data']['days'], None)
+        self.assertEqual(self.request(route+'/preview', 'POST', json={'days':True}).status_code, 400)
+        self.assertEqual(self.request(route, 'PUT', json={'days':30}).status_code, 400)
+        self.assertEqual(self.request(route, 'PUT', json={'days':30,'fingerprint':'0'*64}).status_code, 409)
+        preview = self.request(route+'/preview', 'POST', json={'days':30}).json['data']
+        self.assertEqual(preview['sample'], [])
+        self.assertEqual(preview['affected'], 0)
+        result = self.request(route, 'PUT', json={'days':30,'fingerprint':preview['fingerprint']})
+        self.assertEqual(result.json['data'], {'days':30,'revision':1})
+
     def test_missing_csrf_cross_origin_duplicate_fields_and_insecure_transport_are_denied(self):
         self.bootstrap()
         response = self.client.post('/api/login', base_url='https://localhost', json={'username': self.username, 'password': 'legacy-password'})

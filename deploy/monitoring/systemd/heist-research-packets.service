@@ -1,0 +1,38 @@
+[Unit]
+Description=heiST attempt-scoped network recording
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/heist/research/packets.env
+
+[Service]
+Type=simple
+User=heist-research-packets
+Group=heist-research-packets
+UMask=0077
+RuntimeDirectory=heist-research-packets
+RuntimeDirectoryMode=0700
+LoadCredential=database:/etc/heist/research/packets.env
+WorkingDirectory=/opt/heist-research
+Environment=PYTHONPATH=/opt/heist-research/source
+ExecStart=/opt/heist-research/venv/bin/python -m heist.monitoring.research_schedule --environment %d/database --spool /run/heist-research-packets --ssh-config /etc/heist/research/packets.ssh
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_PACKET AF_NETLINK
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+MemoryMax=1G
+TasksMax=48
+
+[Install]
+WantedBy=multi-user.target

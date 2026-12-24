@@ -102,6 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label={t('navigation.workspace')}>
           <p className="nav-caption">{t('navigation.workspaceLabel')}</p>
           {nav(session.user ? links : links.filter(([path]) => path === '/explore'))}
+          {session.user?.researchAccess && nav([['/research-attempts', 'research.title', '▧']])}
           {session.user?.admin && (
             <>
               <p className="nav-caption">{t('routing.administration')}</p>

@@ -314,6 +314,42 @@ class LayoutTests(BrowserFixture):
         self.assertTrue(any('state=NEEDS_REVIEW' in url for method,endpoint,url in self.requests if endpoint=='admin/jobs'))
 
 
+    def test_dashboard_resumes_owned_lab_and_switches_progress_periods_by_keyboard(self):
+        self.role = 'student'
+        self.page.set_viewport_size({'width':390,'height':844})
+        self.settled('/dashboard')
+        account = self.page.locator('.user-chip')
+        account.locator('img').wait_for(state='visible')
+        self.assertGreater(account.bounding_box()['width'], 30)
+        self.page.get_by_role('heading', name='The Glass Directory', exact=True).wait_for()
+        self.page.get_by_text('46 min remaining', exact=True).wait_for()
+        self.assertEqual(self.page.get_by_role('link', name='Resume lab').get_attribute('href'), '/challenge?id=4')
+        self.assertEqual(self.page.get_by_role('heading', name='Platform status', exact=True).count(), 0)
+        self.assertFalse(any(endpoint == 'admin/operations' for _, endpoint, _ in self.requests))
+        self.page.get_by_role('button', name='Month', exact=True).click()
+        chart = self.page.get_by_role('group', name='Points earned over time')
+        current = chart.get_by_role('button', pressed=True)
+        self.assertIn('150 points', current.get_attribute('aria-label'))
+        current.focus()
+        self.page.keyboard.press('ArrowLeft')
+        self.assertIn('0 points', chart.get_by_role('button', pressed=True).get_attribute('aria-label'))
+        self.page.get_by_role('button', name='Year', exact=True).click()
+        self.assertIn('525 points', chart.get_by_role('button', pressed=True).get_attribute('aria-label'))
+        self.responses['dashboard']['data']['active_challenge']['remaining_seconds'] = None
+        self.settled('/dashboard')
+        self.page.get_by_text('Lab assigned', exact=True).wait_for()
+        self.assertEqual(self.page.get_by_role('link', name='Resume lab').count(), 0)
+
+    def test_dashboard_reports_degraded_admin_monitoring_without_losing_learning_content(self):
+        self.settled('/dashboard')
+        self.page.get_by_text('Monitoring checks failed', exact=True).wait_for()
+        self.assertEqual(self.page.get_by_role('link', name='Open diagnostics').get_attribute('href'),
+                         '/operations?tab=health')
+        self.responses['admin/operations']['data']['monitoring']['status'] = 'stale'
+        self.settled('/dashboard')
+        self.page.get_by_text('Monitoring evidence unavailable', exact=True).wait_for()
+        self.page.get_by_role('link', name='Resume lab').wait_for()
+
     def test_dashboard_highlights_announcements_and_hides_empty_news(self):
         self.responses['dashboard']['data']['news']=[
             {'id':1,'title':'Lecture update','importance':'normal','short_description':'New exercises are available.','created_at':'2026-11-01'},

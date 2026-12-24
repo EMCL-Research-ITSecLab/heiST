@@ -48,6 +48,231 @@ class PlatformAdministrationTests(unittest.TestCase):
             with self.assertRaises(AdminError):self.service.activity(self.admin)
             read.assert_not_called()
 
+    def test_research_attempt_scope_survives_teardown_and_grant_revocation(self):
+        self.sql('''INSERT INTO instance_activations(challenge_id,user_id,attempt_id)
+            VALUES (%s,%s,%s)''', (self.instance, self.user_id, self.grade))
+        repo = self.repo
+        args = (self.user_id, None, '', 'all')
+        self.assertFalse(repo.scalar('web_research_access', self.user_id))
+        self.assertEqual(repo.call('web_research_attempts', *args), [])
+        with self.assertRaises(self.psycopg2.errors.InsufficientPrivilege):
+            repo.scalar('web_manage_research_grant', self.user_id, self.user_id, self.template, 'viewer', True)
+        self.assertTrue(repo.scalar('web_manage_research_grant', self.admin, self.user_id,
+                                    self.template, 'viewer', True))
+        self.assertFalse(repo.scalar('web_manage_research_grant', self.admin, self.user_id,
+                                     self.template, 'viewer', True))
+        self.assertTrue(repo.scalar('web_research_access', self.user_id))
+        other = self.sql("""INSERT INTO challenge_templates(name,category,difficulty,creator_id)
+                            VALUES ('Unassigned exercise','web','easy',%s) RETURNING id""",
+                         (self.admin,))[0][0]
+        self.sql("""INSERT INTO research_attempts(attempt_id,instance_id,exercise_id,exercise_name,started_at)
+                    VALUES (%s,%s,%s,'Unassigned exercise',CURRENT_TIMESTAMP)""",
+                 (self.grade + 2**40, self.instance + 2**40, other))
+        self.assertEqual([item['attempt_id'] for item in repo.call('web_research_attempts', *args)],
+                         [self.grade])
+        admin_rows = repo.call('web_research_attempts', self.admin, None, 'Unassigned exercise', 'all')
+        self.assertEqual([item['attempt_id'] for item in admin_rows], [self.grade + 2**40])
+        self.assertEqual(repo.call('web_research_attempts', self.user_id, None, '%', 'all'), [])
+        self.sql("UPDATE challenges SET lifecycle_state='EXPIRED' WHERE id=%s", (self.instance,))
+        self.assertEqual(self.sql('SELECT lifecycle_state FROM challenges WHERE id=%s',
+                                  (self.instance,))[0][0], 'EXPIRED')
+        self.sql('DELETE FROM challenges WHERE id=%s', (self.instance,))
+        result = repo.call('web_research_attempts', self.user_id, None, '', 'ended')
+        self.assertEqual(result[0]['attempt_id'], self.grade)
+        self.assertIsNotNone(result[0]['ended_at'])
+        self.assertTrue(repo.scalar('web_manage_research_grant', self.admin, self.user_id,
+                                    self.template, 'viewer', False))
+        self.assertEqual(repo.call('web_research_attempts', *args), [])
+        self.assertTrue(self.sql('SELECT id FROM completed_challenges WHERE id=%s', (self.grade,)))
+
+    def test_authenticated_research_receipt_binds_sources_and_current_preference(self):
+        from contextlib import closing
+        from heist.monitoring.research_archive import ResearchArchive
+        from heist.monitoring.research_receiver import receive
+        from tests.test_research_receiver import frame, host_recording
+
+        for name, dmz in (('isolated', False), ('shared', True)):
+            network_template = self.sql("""INSERT INTO network_templates
+                (challenge_template_id,name,accessible,is_dmz) VALUES (%s,%s,TRUE,%s) RETURNING id""",
+                (self.template, name, dmz))[0][0]
+            self.sql("""INSERT INTO networks(network_template_id,challenge_id,subnet,host_device)
+                VALUES (%s,%s,%s,%s)""", (network_template, self.instance, self.subnet, name))
+        disk = self.sql("""INSERT INTO disk_files(user_id,display_name,proxmox_filename)
+            VALUES (%s,'research fixture','research.ova') RETURNING id""", (self.user_id,))[0][0]
+        template = self.sql("""INSERT INTO machine_templates
+            (challenge_template_id,name,disk_file_id,cores,ram_gb)
+            VALUES (%s,'research',%s,1,1) RETURNING id""", (self.template, disk))[0][0]
+        machine = self.sql("""INSERT INTO machines(machine_template_id,challenge_id)
+            VALUES (%s,%s) RETURNING id""", (template, self.instance))[0][0]
+        enrolled = self.sql("""INSERT INTO research_host_enrollment(machine_id,agent_id,registered_at)
+            VALUES (%s,'017',NOW()-INTERVAL '1 minute') RETURNING registered_at""", (machine,))[0][0]
+        start = self.sql("""INSERT INTO instance_activations(challenge_id,user_id,attempt_id)
+            VALUES (%s,%s,%s) RETURNING activated_at""", (self.instance, self.user_id, self.grade))[0][0]
+        networks = self.sql("""SELECT n.id,n.host_device FROM research_capture_sources s
+            JOIN networks n ON n.id=s.source_id WHERE s.attempt_id=%s AND s.kind='packets'""",
+            (self.grade,))
+        self.assertEqual([device for _, device in networks], ['isolated'])
+        manifest, payload = host_recording(
+            start, attempt_id=self.grade, instance_id=self.instance, source_id=machine,
+            participants=[{'user_id': self.user_id, 'preference_revision': 1}],
+        )
+        with self.assertRaises(self.psycopg2.errors.InsufficientPrivilege):
+            self.repo.call('research_receive_policy', self.grade, self.instance, 'host-events',
+                           machine, manifest['started_at'], manifest['ended_at'])
+        from psycopg2 import sql
+        from heist.monitoring.research_collect import source_binding
+        from heist.monitoring.research_schedule import active_networks
+        from heist.monitoring.research_wazuh import source as host_scope
+        with self.assertRaises(self.psycopg2.errors.InsufficientPrivilege):
+            self.repo.call('research_collect_source', 'host-events', machine)
+        archive = ResearchArchive(Path(self.temporary.name) / 'research', reserve=0)
+        with closing(self.psycopg2.connect(**self.settings)) as worker:
+            with worker, worker.cursor() as cursor:
+                cursor.execute(sql.SQL('''GRANT EXECUTE ON FUNCTION
+                    api.research_receive_policy(BIGINT,BIGINT,TEXT,BIGINT,TIMESTAMPTZ,TIMESTAMPTZ),
+                    api.research_commit_chunk(BIGINT,BIGINT,TEXT,BIGINT,TIMESTAMPTZ,TIMESTAMPTZ,BIGINT,BIGINT,TEXT,BIGINT,BIGINT,BIGINT),
+                    api.research_collect_source(TEXT,BIGINT),api.research_collect_active_networks(),
+                    api.research_host_source(BIGINT,TEXT,TIMESTAMPTZ,BOOLEAN)
+                    TO {}''').format(sql.Identifier(self.observer_role)))
+                cursor.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(self.observer_role)))
+            with self.assertRaises(self.psycopg2.errors.InsufficientPrivilege), worker, worker.cursor() as cursor:
+                cursor.execute('SELECT * FROM public.research_capture_identity')
+            self.assertEqual(source_binding(worker, 'host-events', machine)[:4],
+                             (self.grade, self.instance, self.user_id, 1))
+            self.assertRaises(PermissionError, source_binding, worker, 'host-events', machine + 1)
+            self.assertIn(networks[0][0], active_networks(worker))
+            self.assertEqual(host_scope(worker, machine, '017', start),
+                             (self.grade, self.instance, self.user_id, 1, enrolled))
+            self.assertIsNone(host_scope(worker, machine, '018', start))
+            self.assertIsNone(host_scope(worker, machine, '017', enrolled))
+
+            for field, value in (('source_id', machine + 1), ('instance_id', self.instance + 1),
+                                 ('participants', [{'user_id': self.admin, 'preference_revision': 1}])):
+                with self.subTest(field=field), self.assertRaises(PermissionError):
+                    receive(worker, archive, frame({**manifest, field: value}, payload), enabled=True)
+            result = receive(worker, archive, frame(manifest, payload), enabled=True)
+            self.assertEqual(result, receive(worker, archive, frame(manifest, payload), enabled=True))
+            self.assertEqual(self.sql('SELECT chunk_id FROM research_chunks WHERE attempt_id=%s',
+                                      (self.grade,)), [(result['chunk_id'],)])
+            from heist.platform.management import research_delivery
+            from psycopg2.extras import RealDictCursor
+            with closing(self.psycopg2.connect(**self.settings)) as diagnostics:
+                with diagnostics.cursor(cursor_factory=RealDictCursor) as cursor:
+                    delivery = research_delivery(cursor)
+                self.assertEqual(delivery['capture_status'], 'receiving')
+                self.assertGreaterEqual(next(stream['reporting_sources'] for stream in delivery['streams']
+                                             if stream['kind'] == 'host-events'), 1)
+            self.assertIsNone(self.repo.call('web_research_recording_overview', self.user_id,
+                                             self.grade, one=True))
+            self.repo.scalar('web_manage_research_grant', self.admin, self.user_id, self.template, 'viewer', True)
+            overview = self.repo.call('web_research_recording_overview', self.user_id, self.grade, one=True)
+            self.assertEqual(overview['coverage'], 'measured')
+            host, packets = overview['streams']
+            self.assertEqual((host['records'], host['reporting_sources']), ('1', 1))
+            self.assertEqual((packets['reporting_sources'], packets['expected_sources']), (0, 1))
+            self.assertFalse(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
+            self.repo.scalar('web_manage_research_grant', self.admin, self.user_id,
+                             self.template, 'training_operator', True)
+            self.assertFalse(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
+            self.sql("UPDATE challenges SET lifecycle_state='EXPIRED' WHERE id=%s", (self.instance,))
+            self.assertIsNone(host_scope(worker, machine, '017', start))
+            self.assertEqual(host_scope(worker, machine, '017', start, closed=True),
+                             (self.grade, self.instance, self.user_id, 1, enrolled))
+            self.sql("""UPDATE research_attempts SET started_at=started_at-INTERVAL '20 minutes',
+                ended_at=started_at-INTERVAL '16 minutes' WHERE attempt_id=%s""", (self.grade,))
+            self.assertTrue(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
+            from heist.monitoring.research_export import export
+            import io
+            import json
+            import subprocess
+            import tarfile
+            with worker, worker.cursor() as cursor:
+                cursor.execute('RESET ROLE')
+                cursor.execute(sql.SQL('''GRANT EXECUTE ON FUNCTION
+                    api.research_export_authorized(BIGINT,BIGINT),
+                    api.research_begin_export(BIGINT,BIGINT)
+                    TO {}''').format(sql.Identifier(self.observer_role)))
+                cursor.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(self.observer_role)))
+            with tempfile.TemporaryFile() as output:
+                export(worker, archive.root, {'actor_id': self.user_id, 'attempt_id': self.grade}, output)
+                output.seek(0)
+                self.assertEqual(output.readline(), b'OK\n')
+                tar = subprocess.check_output(['zstd', '-qdc'], input=output.read())
+            with tarfile.open(fileobj=io.BytesIO(tar), mode='r:') as result_tar:
+                chunk = result['chunk_id']
+                self.assertEqual(result_tar.extractfile(chunk + '/payload.jsonl').read(), payload)
+                self.assertNotIn('participants', json.load(result_tar.extractfile(chunk + '/manifest.json')))
+            self.assertEqual(self.sql('SELECT actor_id FROM research_export_audit WHERE attempt_id=%s',
+                                      (self.grade,)), [(self.user_id,)])
+            self.sql("""UPDATE training_preferences SET opted_out=TRUE,revision=revision+1,
+                updated_at=clock_timestamp() WHERE user_id=%s""", (self.user_id,))
+            with self.assertRaises(PermissionError):
+                receive(worker, archive, frame(manifest, payload), enabled=True)
+            self.assertFalse(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
+            self.assertEqual(self.repo.call('web_research_recording_overview', self.user_id,
+                                           self.grade, one=True)['streams'], [])
+
+    def test_research_retention_preview_and_storage_confirmed_deletion(self):
+        from contextlib import closing
+        from heist.monitoring.research_cleanup import remove_one
+        from tests.test_research_archive import ResearchArchiveTests
+
+        library_fixture = ResearchArchiveTests()
+        library_fixture.setUp()
+        self.addCleanup(library_fixture.doCleanups)
+        library_fixture.manifest['attempt_id'] = self.grade
+        library_fixture.receive()
+        self.sql("""INSERT INTO research_attempts(attempt_id,instance_id,exercise_id,exercise_name,started_at,ended_at)
+                    VALUES (%s,%s,%s,'Retention fixture',NOW()-INTERVAL '10 days',NOW()-INTERVAL '9 days')""",
+                 (self.grade, self.instance, self.template))
+        repo = self.repo
+        self.assertIsNone(repo.call('web_research_retention', self.admin, one=True)['days'])
+        first = repo.call('web_research_retention_preview', self.admin, 7, one=True)
+        self.assertEqual(first['affected'], 0)
+        self.sql('INSERT INTO research_recordings(attempt_id) VALUES (%s)', (self.grade,))
+        self.assertFalse(repo.scalar('web_apply_research_retention', self.admin, 7, first['fingerprint']))
+        preview = repo.call('web_research_retention_preview', self.admin, 7, one=True)
+        self.assertEqual(preview['sample'], [self.grade])
+        self.assertIsNone(repo.scalar('web_request_research_deletion', self.admin, self.grade))
+        repo.scalar('web_manage_research_grant', self.admin, self.user_id, self.template, 'viewer', True)
+        self.assertIsNone(repo.scalar('web_request_research_deletion', self.user_id, self.grade))
+        self.assertTrue(repo.scalar('web_apply_research_retention', self.admin, 7, preview['fingerprint']))
+        with closing(self.psycopg2.connect(**self.settings)) as worker:
+            self.assertTrue(remove_one(worker, library_fixture.archive))
+            self.assertFalse(remove_one(worker, library_fixture.archive))
+        state = repo.call('web_research_recording_states', self.user_id, [self.grade], one=True)
+        self.assertEqual(state['state'], 'deleted')
+        self.assertFalse((library_fixture.path / 'attempts' / str(self.grade)).exists())
+        self.assertTrue(self.sql('SELECT id FROM completed_challenges WHERE id=%s', (self.grade,)))
+
+    def test_explicit_research_deletion_remains_pending_when_storage_cannot_confirm(self):
+        from contextlib import closing
+        from heist.monitoring.research_cleanup import remove_one
+        from tests.test_research_archive import ResearchArchiveTests
+
+        archive_fixture = ResearchArchiveTests()
+        archive_fixture.setUp()
+        self.addCleanup(archive_fixture.doCleanups)
+        archive_fixture.manifest['attempt_id'] = self.grade
+        self.sql("""INSERT INTO research_attempts(attempt_id,instance_id,exercise_id,exercise_name,started_at,ended_at)
+                    VALUES (%s,%s,%s,'Deletion fixture',NOW()-INTERVAL '1 hour',NOW())""",
+                 (self.grade, self.instance, self.template))
+        self.sql('INSERT INTO research_recordings(attempt_id) VALUES (%s)', (self.grade,))
+        for permission in ('training_operator', 'delete_recording'):
+            self.repo.scalar('web_manage_research_grant', self.admin, self.user_id, self.template, permission, True)
+        with self.assertRaises(self.psycopg2.errors.InsufficientPrivilege):
+            self.repo.scalar('research_claim_deletion')
+        self.assertEqual(self.repo.scalar('web_request_research_deletion', self.user_id, self.grade), 'pending')
+        with closing(self.psycopg2.connect(**self.settings)) as worker:
+            with self.assertRaises(KeyError):
+                remove_one(worker, archive_fixture.archive)
+            state = self.repo.call('web_research_recording_states', self.user_id, [self.grade], one=True)
+            self.assertEqual(state['state'], 'pending')
+            self.assertFalse(state['may_delete'])
+            archive_fixture.receive()
+            self.assertTrue(remove_one(worker, archive_fixture.archive))
+        self.assertEqual(self.repo.scalar('web_request_research_deletion', self.user_id, self.grade), 'deleted')
+
     def release(self,user,*,expected_challenge_id):
         changed=self.sql('UPDATE users SET running_challenge=NULL WHERE id=%s AND running_challenge=%s RETURNING id',(user,expected_challenge_id))
         if changed:self.sql("UPDATE challenges SET lifecycle_state='EXPIRED',pre_assigned_user_id=NULL WHERE id=%s",(expected_challenge_id,))

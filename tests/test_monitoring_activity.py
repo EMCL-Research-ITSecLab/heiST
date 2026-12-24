@@ -11,12 +11,14 @@ SETTINGS = {'ACTIVITY_INDEXER_USER': 'reader', 'ACTIVITY_INDEXER_PASSWORD': 'fix
 
 
 def response():
+    types = {'buckets': {'commands': {'doc_count': 1}, 'processes': {'doc_count': 1}}}
+    minute = int(NOW.replace(hour=11, minute=59).timestamp() * 1000)
     return {'timed_out': False, '_shards': {'failed': 0}, 'hits': {'hits': [{'_source': {
         'timestamp': '2026-11-11T11:59:00Z', 'agent': {'name': 'Agent_123'},
         'rule': {'groups': ['process_creation', 'command_executed'], 'description': 'Command received'},
         'data': {'cmd_line': '<script>fixture</script>', 'private': 'never project'},
         'full_log': 'private raw record'}}]},
-        'aggregations': {'types': {'buckets': {'commands': {'doc_count': 1}, 'processes': {'doc_count': 1}}}}}
+        'aggregations': {'types': types, 'timeline': {'buckets': [{'key': minute, 'types': types}]}}}
 
 
 class ActivityTests(unittest.TestCase):
@@ -35,6 +37,8 @@ class ActivityTests(unittest.TestCase):
         result = read(SETTINGS, [123], client_factory=Mock(return_value=client), now=NOW)
         self.assertEqual(result['status'], 'ready')
         self.assertEqual(result['counts'], {'commands': 1, 'processes': 1})
+        self.assertEqual(result['timeline'], [{'at': '2026-11-11T11:59:00+00:00',
+                                               'commands': 1, 'processes': 1}])
         self.assertEqual(result['coverage'], 'unverified')
         self.assertNotIn('private', json.dumps(result))
         path = client.get.call_args.args[0]
@@ -59,12 +63,22 @@ class ActivityTests(unittest.TestCase):
 
     def test_zero_events_does_not_establish_collection_coverage(self):
         value = response();value['hits']['hits'] = []
+        value['aggregations']['timeline']['buckets'] = []
         for item in value['aggregations']['types']['buckets'].values():item['doc_count'] = 0
         client = Mock();client.get.return_value = value
         result = read(SETTINGS, client_factory=Mock(return_value=client), now=NOW)
         self.assertEqual(result['status'], 'ready')
         self.assertEqual(result['events'], [])
         self.assertEqual(result['coverage'], 'unverified')
+
+    def test_inconsistent_bucket_counts_are_not_shown(self):
+        value = response()
+        value['aggregations']['timeline']['buckets'][0]['types'] = {
+            'buckets': {'commands': {'doc_count': 2}, 'processes': {'doc_count': 1}}}
+        client = Mock();client.get.return_value = value
+        result = read(SETTINGS, [123], client_factory=lambda *args: client, now=NOW)
+        self.assertEqual(result['status'], 'unavailable')
+        self.assertEqual(result['timeline'], [])
 
     def test_missing_credentials_and_invalid_scope_never_query(self):
         factory = Mock()

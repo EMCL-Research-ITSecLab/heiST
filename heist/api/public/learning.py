@@ -78,11 +78,10 @@ def dashboard():
     record = repository().call('get_user_data_dashboard', user['id'], one=True)
     progress = repository().call('get_progress_data_dashboard', user['id'], one=True) or {}
     solved, attempts = int(progress.get('solved_count') or 0), int(progress.get('total_attempts') or 0)
-    running = repository().scalar('get_user_running_challenge', user['id'])
-    active = None
-    if running is not None:
-        template_id = repository().scalar('get_challenge_template_id_from_challenge_id', running)
-        active = repository().call('get_running_challenge_data_dashboard', user['id'], template_id, one=True)
+    active = repository().call('get_running_challenge_data_dashboard', user['id'], None, one=True)
+    if active is not None:
+        from .challenges import remaining_seconds
+        active['remaining_seconds'] = remaining_seconds(user['id'], active['id'])
     values = {
         'user': {'username': record['username'], 'points': record['total_points'], 'rank': record['user_rank']},
         'progress': {'solved': solved, 'failed': int(progress.get('failed_count') or 0),

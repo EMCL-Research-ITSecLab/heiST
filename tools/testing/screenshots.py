@@ -16,6 +16,7 @@ from tests.browser.showcase_data import responses
 PAGES = {
     'landing': ('/landing','guest'),
     'dashboard': ('/dashboard', 'admin'),
+    'student_dashboard': ('/dashboard', 'student'),
     'explore': ('/explore','student'),
     'deploy_challenge': ('/challenge?id=4', 'student'),
     'profile': ('/profile','student'),
@@ -42,6 +43,8 @@ PAGES = {
     'monitoring_activity': ('/operations?tab=health', 'admin'),
     'users': ('/manage-users','admin'),
     'instances': ('/manage-instances','admin'),
+    'research_attempts': ('/research-attempts','admin'),
+    'research_recording': ('/research-attempts','admin'),
     'instance_details': ('/manage-instances','admin'),
     'login': ('/login', 'guest'),
     'signup': ('/signup', 'guest'),
@@ -78,6 +81,8 @@ def capture(output):
                     fixture.role = role
                     fixture.password_change = name == 'reset_password'
                     fixture.responses = responses()
+                    if name == 'student_dashboard':
+                        fixture.responses['dashboard']['data']['active_challenge'] = None
                     viewport = {'width': 390, 'height': 844} if name == 'mobile' else {'width': 1440, 'height': 1000}
                     fixture.page.set_viewport_size(viewport)
                     fixture.context.add_init_script(f"localStorage.setItem('heist-theme', {json.dumps(theme)})")
@@ -116,6 +121,9 @@ def capture(output):
                         fixture.page.get_by_label('Flag description').fill('Find the identity permission boundary.')
                         fixture.page.get_by_role('button',name='Add hint',exact=False).click()
                         fixture.page.get_by_label('Hint text').fill('Compare the permissions on both networks.')
+                    if name == 'research_recording':
+                        fixture.page.get_by_role('row').filter(has_text='#91').get_by_role('button',name='Inspect recording').click()
+                        fixture.page.get_by_role('table',name='Capture stream').wait_for()
                     if name == 'instance_details':
                         fixture.page.get_by_role('row').filter(has_text='101').get_by_role('button',name='Inspect',exact=True).click()
                         fixture.page.get_by_role('heading',name='Latest operation',exact=True).wait_for()
@@ -141,6 +149,8 @@ def capture(output):
                     if name in ('instance_details', 'monitoring_activity'):
                         fixture.page.get_by_role('button',name='Load activity',exact=True).click()
                         fixture.page.get_by_role('grid',name='Recent command and process events').wait_for()
+                    if name in ('dashboard', 'german_dashboard', 'collapsed_navigation'):
+                        fixture.page.get_by_text('Monitoring checks failed',exact=True).wait_for()
                     if name == 'collapsed_navigation':
                         fixture.page.get_by_role('button',name='Toggle navigation').click()
                     if name.startswith('german_'):

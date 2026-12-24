@@ -256,7 +256,18 @@ export function ManagementOverview({
                 {' ' + t('overview.trainingExport') + ' '}
                 <Badge tone="warning">{text(training.export_status, 'unknown')}</Badge>
               </p>
-              <p>{text(training.reason, 'Capture and export readiness are unverified.')}</p>
+              {rows(training.streams).map((stream) => (
+                <p key={text(stream.kind)}>
+                  {t(stream.kind === 'packets' ? 'research.packets' : 'research.hostEvents')}
+                  {' · '}
+                  {t('overview.recentResearchSources', {
+                    reporting: text(stream.reporting_sources),
+                    assigned: text(stream.assigned_sources),
+                  })}
+                </p>
+              ))}
+              {text(training.reason) && <p>{text(training.reason)}</p>}
+              <p className="muted">{t('overview.researchReceiptCaveat')}</p>
               <p className="muted">{t('privacy.captureEligibilityCaveat')}</p>
             </Card>
             <Card title={t('overview.administrativeAccess')}>

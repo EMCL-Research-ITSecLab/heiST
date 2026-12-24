@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule heiST research recording cleanup
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+Persistent=yes
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

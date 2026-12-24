@@ -7,6 +7,7 @@ import re
 import requests
 
 from heist.infrastructure.tls import PinnedCertificateAdapter
+from .grafana.hosts import DASHBOARDS
 from .health import check
 
 TITLES = ('Suricata VPN Dashboard', 'Suricata DMZ Dashboard', 'Suricata BACKEND Dashboard',
@@ -70,11 +71,17 @@ def grafana(settings, *, client_factory=HTTPS):
         dashboards = client.get('/api/search', params={'type': 'dash-db', 'limit': 100})
         if not isinstance(dashboards, list) or len(dashboards) >= 100:
             raise ValueError('Invalid or incomplete dashboard inventory')
-        names = {item.get('title') for item in dashboards if isinstance(item, dict)}
-        missing = len(set(TITLES)-names)
+        if settings.get('HEIST_GRAFANA_HOST_DASHBOARDS') == '1':
+            expected = {(uid, title) for uid, title, _ in DASHBOARDS}
+            found = {(item.get('uid'), item.get('title')) for item in dashboards
+                     if isinstance(item, dict)}
+        else:
+            expected = set(TITLES)
+            found = {item.get('title') for item in dashboards if isinstance(item, dict)}
+        count = len(expected & found)
         return [check('monitoring.grafana.api', 'Grafana API', 'ok', 'Authenticated HTTPS and Grafana database health confirmed'),
-                check('monitoring.grafana.expected', 'Expected Grafana dashboards', 'failed' if missing else 'ok',
-                      f'{6-missing} of 6 expected dashboards present; panel query correctness still requires a canary')]
+                check('monitoring.grafana.expected', 'Expected Grafana dashboards', 'ok' if count == len(expected) else 'failed',
+                      f'{count} of {len(expected)} expected dashboards present; panel query correctness still requires a canary')]
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, requests.RequestException):
         return [check('monitoring.grafana.api', 'Grafana API', 'failed', 'HTTPS, authentication or dashboard inventory was not confirmed')]
     finally:

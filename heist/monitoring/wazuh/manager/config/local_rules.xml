@@ -86,6 +86,13 @@
 <!-- LINUX BASH COMMAND MONITORING -->
 <group name="linux,command_monitoring,">
 
+<rule id="100407" level="3">
+  <decoded_as>auditd</decoded_as>
+  <field name="audit.key">^heist_exec$</field>
+  <description>Linux login-session process executed</description>
+  <group>process_creation,</group>
+</rule>
+
 <!-- Baseline: any decoded bash command -->
 <rule id="100401" level="3">
   <decoded_as>bash_commands</decoded_as>

@@ -98,6 +98,33 @@ class Wazuh:
             result.append(value)
         return result
 
+    def registration(self, machine_id, *, headers=None):
+        """Return the manager's ID and enrollment time for one exact guest name."""
+        if type(machine_id) is not int or not 0 < machine_id < 2**31:
+            raise ValueError('Invalid guest machine identifier')
+        name = f'Agent_{machine_id}'
+        result = self.call('GET', '/agents', headers=headers or self.authentication(), params={
+            'name': name, 'select': 'id,name,dateAdd', 'limit': 2,
+        })
+        items = result.get('affected_items')
+        if (not isinstance(items, list) or result.get('total_affected_items') != len(items)
+                or result.get('total_failed_items', 0) != 0 or len(items) > 1):
+            raise RuntimeError('Ambiguous monitoring agent registration')
+        if not items:
+            return None
+        entry = items[0]
+        identifier = entry.get('id')
+        if (entry.get('name') != name or not isinstance(identifier, str)
+                or not re.fullmatch(r'[0-9]{1,10}', identifier) or not int(identifier)):
+            raise RuntimeError('Unexpected monitoring agent registration')
+        try:
+            registered = datetime.fromisoformat(entry['dateAdd'])
+            if registered.tzinfo is None:
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            raise RuntimeError('Unexpected monitoring registration time') from None
+        return identifier, registered
+
     def remove_agent(self, machine_id):
         if isinstance(machine_id, bool) or not isinstance(machine_id, int) or not 0 < machine_id < 2**31:
             raise ValueError('Invalid guest machine identifier')

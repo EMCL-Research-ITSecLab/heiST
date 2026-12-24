@@ -47,6 +47,16 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(grafana(self.settings('GRAFANA'),client_factory=factory)[0]['state'],'failed')
         self.assertNotIn('private',json.dumps(grafana(self.settings('GRAFANA'),client_factory=factory)))
 
+    def test_grafana_host_inventory_uses_managed_uids(self):
+        from heist.monitoring.grafana.hosts import DASHBOARDS
+        client = Mock()
+        settings = {**self.settings('GRAFANA'), 'HEIST_GRAFANA_HOST_DASHBOARDS': '1'}
+        records = [{'uid': uid, 'title': title} for uid, title, _ in DASHBOARDS]
+        for expected, state in ((records, 'ok'), ([{**records[0], 'uid': 'custom'}] + records[1:], 'failed')):
+            client.get.side_effect = [{'database': 'ok'}, expected]
+            result = grafana(settings, client_factory=lambda *args: client)
+            self.assertEqual(result[-1]['state'], state)
+
     def test_clickhouse_heartbeat_checks_distinct_tables_without_selecting_student_events(self):
         client=Mock();client.get.side_effect=[{'samples':'3','latest':str(int(NOW.timestamp()))},
             {'samples':'0','latest':'0'},{'samples':1,'latest':int((NOW-timedelta(minutes=4)).timestamp())}]

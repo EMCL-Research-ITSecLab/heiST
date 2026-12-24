@@ -22,16 +22,19 @@ def visible_challenge(user, template_id):
     return value
 
 
+def remaining_seconds(user_id, template_id):
+    remaining = repository().scalar('get_remaining_seconds_for_user_challenge', user_id, template_id)
+    # Assignment becomes visible before activation commits the deadline. The
+    # pool's 100-year placeholder must never be shown as student time.
+    return max(0, remaining) if type(remaining) is int and remaining <= MAX_LIFETIME_SECONDS else None
+
+
 def timing(user_id, template_id):
     used = repository().scalar('get_remaining_extensions_for_user_challenge', user_id, template_id)
-    remaining = repository().scalar('get_remaining_seconds_for_user_challenge', user_id, template_id)
-    # Assignment becomes visible before activation commits the one-hour deadline.
-    # Pool instances retain a 100-year placeholder until then. It is not student
-    # time, and must not be displayed or clamped to a guessed one-hour deadline.
-    ready = type(remaining) is int and remaining <= MAX_LIFETIME_SECONDS
+    remaining = remaining_seconds(user_id, template_id)
     return {'elapsed_seconds': max(0, repository().scalar('get_elapsed_seconds_for_challenge', user_id, template_id) or 0),
-            'remaining_seconds': max(0, remaining) if ready else None,
-            'timing_ready': ready,
+            'remaining_seconds': remaining,
+            'timing_ready': remaining is not None,
             'remaining_extensions': max(0, MAX_EXTENSIONS-used) if used is not None else 0}
 
 

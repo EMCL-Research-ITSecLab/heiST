@@ -1,0 +1,38 @@
+[Unit]
+Description=heiST attempt-scoped Wazuh activity recording
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/etc/heist/research/hosts.env
+ConditionPathIsDirectory=/var/lib/heist-wazuh-readonly/alerts
+
+[Service]
+Type=simple
+User=heist-research-hosts
+Group=heist-research-hosts
+UMask=0077
+RuntimeDirectory=heist-research-hosts
+RuntimeDirectoryMode=0700
+LoadCredential=database:/etc/heist/research/hosts.env
+WorkingDirectory=/opt/heist-research
+Environment=PYTHONPATH=/opt/heist-research/source
+ExecStart=/opt/heist-research/venv/bin/python -m heist.monitoring.research_wazuh --environment %d/database --alerts /var/lib/heist-wazuh-readonly/alerts/alerts.json --spool /run/heist-research-hosts --ssh-config /etc/heist/research/hosts.ssh
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+MemoryMax=256M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

@@ -12,6 +12,7 @@ import { payload, row, text, truth, type Row } from './data.ts';
 export type User = {
   username: string;
   admin: boolean;
+  researchAccess: boolean;
   avatar: string;
   passwordChange: boolean;
 };
@@ -54,6 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ? {
               username: text(record.username),
               admin: truth(record.is_admin),
+              researchAccess: truth(record.research_access),
               avatar: text(record.avatar_url),
               passwordChange: truth(data.requires_password_change),
             }

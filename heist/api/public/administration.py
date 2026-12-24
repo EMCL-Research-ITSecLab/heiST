@@ -1,5 +1,7 @@
 """Administrator operations with explicit methods and server-refreshed roles."""
-from flask import Blueprint, request
+from pathlib import Path
+
+from flask import Blueprint, current_app, request
 
 from .context import body, internal, rate_limit, repository, require_admin
 from .errors import ApiError
@@ -14,7 +16,13 @@ DIAGNOSTIC_FIELDS = ('checked_at', 'database', 'maintenance', 'lifecycle', 'serv
 def overview():
     actor=require_admin()
     rate_limit('admin-overview',str(actor['id']),30)
-    return internal().request('admin_overview',{'actor_id':actor['id']})
+    result = internal().request('admin_overview',{'actor_id':actor['id']})
+    data = result.get('data')
+    if isinstance(data, dict) and isinstance(data.get('training'), dict):
+        config = current_app.config['RESEARCH_EXPORT_SSH_CONFIG']
+        data['training']['export_status'] = ('configured' if config and Path(config).is_absolute()
+                                             and Path(config).is_file() else 'disabled')
+    return result
 
 
 @blueprint.get('/admin/audit')

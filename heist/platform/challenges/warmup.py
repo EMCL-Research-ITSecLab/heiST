@@ -141,6 +141,9 @@ def _warmup_challenge(pre_assigned_user_id, challenge_template_id, vpn_monitorin
             start_time_wazuh = time.time()
             print(f"[Info] Configuring Wazuh for challenge {challenge.id}", flush=True)
             configure_wazuh_for_challenge(challenge)
+            if os.getenv('HEIST_RESEARCH_BIND_WAZUH') == '1':
+                from heist.monitoring.research_enrollment import remember
+                remember(db_conn, challenge.machines, os.environ)
             launch_timing_logger(start_time_wazuh, "[WARMUP WAZUH CONFIG COMPLETE]", challenge_template_id, pre_assigned_user_id)
 
             print(f"[Info] Setting challenge {challenge.id} to READY state", flush=True)

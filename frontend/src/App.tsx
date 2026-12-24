@@ -6,11 +6,15 @@ import { Profile } from './features/account/ProfilePage.tsx';
 import { AuthPage } from './features/auth/AuthPage.tsx';
 import { Explore } from './features/challenges/ExplorePage.tsx';
 import { Feed } from './features/community/FeedPage.tsx';
-import { Dashboard } from './features/dashboard/DashboardPage.tsx';
 import { LegalPage } from './features/legal/LegalPage.tsx';
 import { Landing } from './features/welcome/LandingPage.tsx';
 import { Link, RouterProvider, useRouter } from './lib/router.tsx';
 import { SessionProvider, useSession } from './lib/state.tsx';
+const Dashboard = lazy(() =>
+  import('./features/dashboard/DashboardPage.tsx').then(({ Dashboard }) => ({
+    default: Dashboard,
+  })),
+);
 const ManageUsers = lazy(() =>
   import('./features/administration/UserManagementPage.tsx').then((module) => ({
     default: module.ManageUsers,
@@ -51,6 +55,11 @@ const Operations = lazy(() =>
     default: Operations,
   })),
 );
+const ResearchAttempts = lazy(() =>
+  import('./features/administration/ResearchAttemptsPage.tsx').then(({ ResearchAttempts }) => ({
+    default: ResearchAttempts,
+  })),
+);
 
 export const routes = [
   ['/terms-of-service', 'public'],
@@ -68,6 +77,7 @@ export const routes = [
   ['/profile_public', 'student'],
   ['/reset-password', 'student'],
   ['/activity', 'student'],
+  ['/research-attempts', 'student'],
   ['/badges', 'student'],
   ['/announcements', 'student'],
   ['/create-ctf', 'admin'],
@@ -177,6 +187,8 @@ function RouteContent() {
       return <ManageUsers />;
     case '/manage-instances':
       return <ManageInstances />;
+    case '/research-attempts':
+      return <ResearchAttempts />;
     case '/operations':
       return <Operations />;
     default:

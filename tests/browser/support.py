@@ -76,6 +76,9 @@ class BrowserFixture(unittest.TestCase):
             value={'success':True,'data':{'opted_out':json.loads(request.post_data)['opted_out'],'revision':2}}
             self.responses[endpoint]=value
             return route.fulfill(json=value)
+        query = urlsplit(request.url).query
+        if request.method == 'GET' and query and endpoint+'?'+query in self.responses:
+            return route.fulfill(json=self.responses[endpoint+'?'+query])
         if request.method == 'GET' and endpoint in self.responses:
             return route.fulfill(json=self.responses[endpoint])
         if request.method=='GET' and endpoint.startswith('admin/instances/') and endpoint.endswith('/preview'):
@@ -86,6 +89,15 @@ class BrowserFixture(unittest.TestCase):
                 'networks':[10,11],'guest_changes_lost':query.get('action',[''])[0] in ('rebuild','remove'),'grades_preserved':True}})
         if request.method in ('POST','PUT','PATCH','DELETE'):
             self.mutations.append((endpoint, request.post_data or '', request.headers))
+            if endpoint == 'admin/research/retention/preview':
+                return route.fulfill(json={'success':True,'data':{'affected':1,'sample':['91'],'fingerprint':'b'*64}})
+            if endpoint == 'admin/research/retention':
+                self.responses[endpoint]={'success':True,'data':{'days':json.loads(request.post_data)['days'],'revision':1}}
+                return route.fulfill(json=self.responses[endpoint])
+            if request.method == 'DELETE' and endpoint == 'research/attempts/91/recording':
+                attempt = self.responses['research/attempts']['data']['attempts'][1]
+                attempt.update(recording='pending', may_delete=False)
+                return route.fulfill(status=202,json={'success':True,'data':{'state':'pending'}})
             if endpoint.startswith('admin/instances/'):
                 return route.fulfill(json={'success':True,'data':{'job_id':'d'*32,'state':'QUEUED','scope':'user','resource':2}})
             match = re.fullmatch(r'admin/challenges/(\d+)/restore', endpoint)
@@ -107,7 +119,7 @@ class BrowserFixture(unittest.TestCase):
         if endpoint == 'site':
             return route.fulfill(json={'success':True,'data':{'registration_enabled':True,'legal':{'imprint_url':'https://example.invalid/impressum','privacy_url':'https://example.invalid/privacy','terms_url':'https://example.invalid/terms','version':'fixture-policy-v1'}}})
         if endpoint == 'session':
-            return route.fulfill(json={'success': True, 'data': {'is_logged_in': self.role != 'guest', 'registration_enabled': True, 'legal': {'imprint_url':'https://example.invalid/impressum','privacy_url':'https://example.invalid/privacy','terms_url':'https://example.invalid/terms','version':'fixture-policy-v1'}, 'requires_password_change': self.password_change, 'csrf_token': 'a'*64, 'user': {'username': 'investigator', 'is_admin': self.role == 'admin'}}})
+            return route.fulfill(json={'success': True, 'data': {'is_logged_in': self.role != 'guest', 'registration_enabled': True, 'legal': {'imprint_url':'https://example.invalid/impressum','privacy_url':'https://example.invalid/privacy','terms_url':'https://example.invalid/terms','version':'fixture-policy-v1'}, 'requires_password_change': self.password_change, 'csrf_token': 'a'*64, 'user': {'username': 'investigator', 'is_admin': self.role == 'admin', 'research_access': self.role in ('admin','research_viewer')}}})
         if self.failed:
             return route.fulfill(status=503, json={'success': False, 'message': 'Temporary service failure'})
         if endpoint == 'admin/operations':

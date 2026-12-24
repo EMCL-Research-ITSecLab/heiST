@@ -72,6 +72,14 @@ class WebDatabaseTests(unittest.TestCase):
                     cursor.execute((root/'releases/migrations/0015_pool_overrides.sql').read_text())
                     cursor.execute((root/'releases/migrations/0016_administrator_grading.sql').read_text())
                     cursor.execute((root/'releases/migrations/0017_template_readiness_lock.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0018_research_attempts.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0019_research_retention.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0020_research_receiver.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0021_research_inspection.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0022_research_export.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0023_research_collection.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0024_dashboard_running_assignment.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0025_research_host_enrollment.sql').read_text())
                     cursor.execute("INSERT INTO public.vpn_static_ips(vpn_static_ip) SELECT ('10.64.0.'||n)::inet FROM generate_series(2,250) n ON CONFLICT DO NOTHING")
             cls.api_settings = {**cls.settings, 'user': cls.role, 'password': cls.password}
         except BaseException:

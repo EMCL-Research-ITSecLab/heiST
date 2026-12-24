@@ -76,6 +76,34 @@ def host_capacity(*,run=subprocess.run):
         return {'status':'unavailable'}
 
 
+def research_delivery(cursor):
+    cursor.execute("SELECT to_regclass('public.research_chunks') IS NOT NULL AS installed")
+    if not cursor.fetchone()['installed']:
+        return {'capture_status': 'unavailable', 'streams': []}
+    cursor.execute("""WITH active_sources AS (
+          SELECT s.attempt_id,s.kind,s.source_id
+          FROM public.research_capture_sources s
+          JOIN public.research_attempts a USING (attempt_id)
+          JOIN public.research_capture_identity i USING (attempt_id)
+          JOIN public.training_preferences p ON p.user_id=i.user_id
+          WHERE a.ended_at IS NULL AND NOT p.opted_out AND p.revision=i.preference_revision
+        )
+        SELECT kind, count(*) AS assigned_sources, count(*) FILTER (WHERE EXISTS (
+          SELECT 1 FROM public.research_chunks c
+          WHERE c.attempt_id=s.attempt_id AND c.kind=s.kind AND c.source_id=s.source_id
+            AND c.ended_at>=statement_timestamp()-INTERVAL '5 minutes'
+        )) AS reporting_sources
+        FROM active_sources s GROUP BY kind ORDER BY kind""")
+    streams = [dict(value) for value in cursor.fetchall()]
+    if not streams:
+        status = 'idle'
+    elif any(stream['reporting_sources'] for stream in streams):
+        status = 'receiving'
+    else:
+        status = 'no recent receipts'
+    return {'capture_status': status, 'streams': streams}
+
+
 def overview(service,actor):
     from psycopg2.extras import RealDictCursor
     with service.database(actor) as db,db.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -96,7 +124,7 @@ def overview(service,actor):
         states={row['state']:row['count'] for row in cursor.fetchall()}
         cursor.execute('''SELECT count(*) AS accounts,count(*) FILTER(WHERE opted_out) AS opted_out,
                           count(*) FILTER(WHERE NOT opted_out) AS eligible FROM public.training_preferences''')
-        training=dict(cursor.fetchone())
+        training={**dict(cursor.fetchone()), **research_delivery(cursor)}
         cursor.execute('''SELECT c.id,c.name,c.is_active,c.marked_for_deletion,c.ready_to_launch,
                           u.username AS owner,COALESCE(p.enabled,FALSE) AS pool_override,COALESCE(p.size,0) AS pool_size,COALESCE(p.revision,0) AS pool_revision,
                           (SELECT COALESCE(sum(ram_gb),0) FROM public.machine_templates m WHERE m.challenge_template_id=c.id) AS ram_per_instance,
@@ -107,6 +135,5 @@ def overview(service,actor):
                           ORDER BY c.id LIMIT 101''')
         exercises=[dict(row) for row in cursor.fetchall()]
     return {'counts':counts,'lifecycle':states,'host':host_capacity(),
-            'training':{**training,'capture_status':'disabled','export_status':'disabled',
-                        'reason':'Dedicated capture/export and revocation acceptance are unfinished'},
+            'training':training,
             'exercises':exercises[:100],'exercises_truncated':len(exercises)>100}

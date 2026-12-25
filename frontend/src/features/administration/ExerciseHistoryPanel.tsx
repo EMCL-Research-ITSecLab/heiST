@@ -1,4 +1,4 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, Card, Confirm, Field, Notice, ResourceState } from '../../components/ui.tsx';
@@ -15,7 +15,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 export function ExerciseHistoryPanel({ identifier, name }: { identifier: number; name: string }) {
   const { t } = useI18n();
@@ -23,8 +23,7 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
     data = payload(resource.data),
     action = useAction(),
     router = useRouter();
-  const [selected, setSelected] = useState<number | null>(null),
-    [clone, setClone] = useState<number | null>(null),
+  const [clone, setClone] = useState<number | null>(null),
     [draftName, setDraftName] = useState('');
   const revisions = useTableView(
     rows(data.revisions),
@@ -114,8 +113,13 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
                         <Button
                           variant="outline"
                           size="sm"
-                          className="secondary small"
-                          onClick={() => setSelected(number(revision.id))}
+                          nativeButton={false}
+                          render={
+                            <Link
+                              role="link"
+                              href={`/manage-ctf/${identifier}?view=history&revision=${number(revision.id)}`}
+                            />
+                          }
                         >
                           {t('authoring.inspectRevision')}
                         </Button>
@@ -142,7 +146,6 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
           <p>{t('authoring.history.emptyDescription')}</p>
         )}
       </ResourceState>
-      {selected && <RevisionDetails key={selected} identifier={identifier} revision={selected} />}
       {clone && (
         <Confirm
           title={t('authoring.cloneConfigurationAsDraft')}
@@ -159,7 +162,7 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
                 }),
               (result) => {
                 setClone(null);
-                router.navigate('/manage-ctf?exercise=' + number(result.id));
+                router.navigate('/manage-ctf/' + number(result.id) + '?view=history');
                 resource.reload();
               },
             )
@@ -179,7 +182,13 @@ export function ExerciseHistoryPanel({ identifier, name }: { identifier: number;
   );
 }
 
-function RevisionDetails({ identifier, revision }: { identifier: number; revision: number }) {
+export function RevisionDetails({
+  identifier,
+  revision,
+}: {
+  identifier: number;
+  revision: number;
+}) {
   const { t } = useI18n();
   const resource = useResource(`/api/admin/challenges/${identifier}/revisions/${revision}`),
     definition = row(payload(resource.data).definition);
@@ -197,7 +206,7 @@ function RevisionDetails({ identifier, revision }: { identifier: number; revisio
   ]);
   return (
     <ResourceState {...resource}>
-      <Card title={t('authoring.history.revisionTitle', { id: revision })}>
+      <Card>
         <p>
           {text(definition.name)} · {text(definition.category)} · {text(definition.difficulty)}
         </p>

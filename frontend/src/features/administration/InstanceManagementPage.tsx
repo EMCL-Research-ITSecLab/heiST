@@ -1,21 +1,13 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { TableFilterInput, TableFilterSelect } from '../../components/TableFilters';
+import { Button } from '@/components/ui/button';
 import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Badge,
-  Card,
-  Empty,
-  Field,
-  PageTitle,
-  ResourceState,
-  Select,
-} from '../../components/ui.tsx';
+import { Badge, Card, Empty, PageTitle, ResourceState } from '../../components/ui.tsx';
 import { number, payload, rows, text, truth } from '../../lib/data.ts';
 import { Link, useRouter } from '../../lib/router.tsx';
 import { useResource } from '../../lib/state.tsx';
 import { InstanceActionDialog, type ActionSelection } from './InstanceActionDialog.tsx';
-import { InstanceDetailsPanel } from './InstanceDetailsPanel.tsx';
 import {
   Grid,
   GridBody,
@@ -23,14 +15,13 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 export function ManageInstances() {
   const { t } = useI18n();
   const router = useRouter(),
     query = new URLSearchParams(router.location.split('?')[1]);
-  const page = Math.max(1, number(query.get('page')) || 1),
-    selected = number(query.get('instance')) || null;
+  const page = Math.max(1, number(query.get('page')) || 1);
   const search = query.get('search') ?? '',
     state = query.get('state') ?? 'all';
   const sort = query.get('sort') ?? 'instance';
@@ -44,7 +35,6 @@ export function ManageInstances() {
       if (searchInput) next.set('search', searchInput);
       else next.delete('search');
       next.delete('page');
-      next.delete('instance');
       ownSearchNavigation.current = searchInput;
       router.navigate('/manage-instances' + (next.size ? '?' + next : ''), true, false);
     }, 300);
@@ -71,7 +61,6 @@ export function ManageInstances() {
     else next.delete(key);
     if (['search', 'state', 'template_id', 'sort'].includes(key)) {
       next.delete('page');
-      next.delete('instance');
     }
     router.navigate('/manage-instances' + (next.size ? '?' + next : ''), replace);
   }
@@ -82,7 +71,6 @@ export function ManageInstances() {
     next.set('sort', key);
     next.set('order', sort === key && order === 'asc' ? 'desc' : 'asc');
     next.delete('page');
-    next.delete('instance');
     router.navigate('/manage-instances?' + next);
   }
   return (
@@ -105,14 +93,14 @@ export function ManageInstances() {
       )}
       <Card title={t('common.labels.instances')}>
         <div className="filter-bar">
-          <Field
+          <TableFilterInput
             label={t('instances.findAnInstance')}
             value={searchInput}
             maxLength={100}
             placeholder={t('instances.exerciseStudentOrId')}
             onChange={(event) => setSearchInput(event.target.value)}
           />
-          <Select
+          <TableFilterSelect
             label={t('instances.instanceState')}
             value={state}
             options={[
@@ -179,10 +167,13 @@ export function ManageInstances() {
                     <GridCell>
                       <div className="button-row">
                         <Button
+                          nativeButton={false}
+                          render={
+                            <Link href={'/manage-instances/' + text(instance.id)} role="link" />
+                          }
                           variant="outline"
                           size="sm"
                           className="secondary small"
-                          onClick={() => update('instance', String(instance.id))}
                         >
                           {t('instances.inspect')}
                         </Button>
@@ -235,14 +226,6 @@ export function ManageInstances() {
           />
         </ResourceState>
       </Card>
-      {selected !== null && (
-        <InstanceDetailsPanel
-          key={selected}
-          identifier={selected}
-          onClose={() => update('instance', '')}
-          onAction={setPending}
-        />
-      )}
       {pending && (
         <InstanceActionDialog
           selection={pending}

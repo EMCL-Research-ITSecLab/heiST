@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { Card, ResourceState } from '../../components/ui.tsx';
 import { number, payload, text, type Row } from '../../lib/data.ts';
 import { useI18n } from '../../lib/i18n.tsx';
@@ -28,7 +28,7 @@ export function DashboardProgress({ weekly }: { weekly: Row }) {
               type="button"
               variant={range === item ? 'secondary' : 'ghost'}
               size="sm"
-              className={range === item ? 'bg-subtle text-ink' : 'text-muted'}
+              className={range === item ? 'bg-subtle text-ink' : 'text-muted-foreground'}
               aria-pressed={range === item}
               onClick={() => setRange(item)}
             >
@@ -121,7 +121,8 @@ function PointsChart({ data, range }: { data: Row; range: Range }) {
         <div className="dashboard-chart-area">
           <div className="dashboard-chart-columns">
             {samples.map((sample, index) => (
-              <button
+              <Button
+                variant="ghost"
                 key={sample.label + index}
                 type="button"
                 ref={(element) => {
@@ -151,7 +152,7 @@ function PointsChart({ data, range }: { data: Row; range: Range }) {
                   aria-hidden="true"
                   style={{ height: Math.max(2, (sample.points / top) * 100) + '%' }}
                 />
-              </button>
+              </Button>
             ))}
           </div>
           <div

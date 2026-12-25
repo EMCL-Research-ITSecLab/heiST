@@ -1,4 +1,4 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
 import {
@@ -122,7 +122,9 @@ export function ManageAnnouncements() {
               />
             </div>
             <div className="button-row">
-              <Button disabled={action.busy}>{t('announcements.publishAnnouncement')}</Button>
+              <Button type="submit" disabled={action.busy}>
+                {t('announcements.publishAnnouncement')}
+              </Button>
               <Button
                 type="button"
                 variant="outline"

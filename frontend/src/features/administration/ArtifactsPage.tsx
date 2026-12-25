@@ -1,6 +1,6 @@
-import { FileField } from '../../components/shadcn/FileField.tsx';
-import { Progress } from '../../components/shadcn/primitives/progress';
-import { Button } from '../../components/shadcn/primitives/button';
+import { FileField } from '../../components/FileField.tsx';
+import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
 import {
@@ -24,7 +24,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
 export function Artifacts() {
   const { t } = useI18n();
@@ -105,7 +105,7 @@ export function Artifacts() {
               </p>
             )}
             <div className="button-row">
-              <Button disabled={!file || busy || resource.loading}>
+              <Button type="submit" disabled={!file || busy || resource.loading}>
                 {busy ? t('common.uploading') : t('common.uploadArtifact')}
               </Button>
               {busy && transfer.canCancel && (

@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 from .research_archive import ArchiveFull, ResearchArchive, _positive_id, _timestamp
+from .research_packet_scope import packet_scope, verify_internal_packets
 from .research_storage_db import configuration, connect
 
 HEADER_LIMIT = 65536
@@ -133,9 +134,15 @@ def receive(connection, archive, stream, *, enabled=False, clock=None):
         user, opted_out, revision, updated_at = record
         return {user: {'opted_out': opted_out, 'revision': revision, 'updated_at': updated_at}}
 
+    def verify(path, kind):
+        verify_payload(path, kind, manifest)
+        if kind == 'packets':
+            verify_internal_packets(path, packet_scope(connection, attempt, instance, source))
+
     def commit_receipt(chunk_id):
+        function = 'research_commit_internal_packet' if kind == 'packets' else 'research_commit_chunk'
         with connection, connection.cursor() as cursor:
-            cursor.execute('SELECT api.research_commit_chunk(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)', (
+            cursor.execute(f'SELECT api.{function}(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)', (
                 *parameters, participant['user_id'], participant['preference_revision'], chunk_id,
                 manifest['records'], manifest['dropped'], manifest['bytes'],
             ))
@@ -143,8 +150,7 @@ def receive(connection, archive, stream, *, enabled=False, clock=None):
 
     chunk_id = archive.receive(
         manifest, stream, preferences=preferences, wire_zstd=True, enabled=True, clock=clock,
-        verify_payload=lambda path, kind: verify_payload(path, kind, manifest),
-        commit_receipt=commit_receipt,
+        verify_payload=verify, commit_receipt=commit_receipt, reverify_existing=kind == 'packets',
     )
     return {'attempt_id': str(attempt), 'chunk_id': chunk_id}
 

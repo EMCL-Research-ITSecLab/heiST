@@ -1,15 +1,8 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { TableFilterInput, TableFilterSelect } from '../../components/TableFilters';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
-import {
-  ChallengeCard,
-  Empty,
-  Field,
-  PageTitle,
-  Pager,
-  ResourceState,
-  Select,
-} from '../../components/ui.tsx';
+import { ChallengeCard, Empty, PageTitle, Pager, ResourceState } from '../../components/ui.tsx';
 import { categories, number, payload, row, rows, text } from '../../lib/data.ts';
 import { useResource } from '../../lib/state.tsx';
 export function Explore() {
@@ -46,13 +39,13 @@ export function Explore() {
           setPage(1);
         }}
       >
-        <Field
+        <TableFilterInput
           label={t('library.searchChallenges')}
           placeholder={t('library.identityCryptographyWeb')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <Select
+        <TableFilterSelect
           label={t('common.labels.category')}
           value={category}
           options={['all', ...categories]}
@@ -61,7 +54,7 @@ export function Explore() {
             setPage(1);
           }}
         />
-        <Select
+        <TableFilterSelect
           label={t('authoring.difficulty')}
           value={difficulty}
           options={['all', 'easy', 'medium', 'hard']}
@@ -70,7 +63,7 @@ export function Explore() {
             setPage(1);
           }}
         />
-        <Select
+        <TableFilterSelect
           label={t('library.sortBy')}
           value={sort}
           options={['popularity', 'date', 'difficulty']}

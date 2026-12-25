@@ -1,5 +1,7 @@
-import { Progress } from '../../components/shadcn/primitives/progress';
-import { Button } from '../../components/shadcn/primitives/button';
+import { WorkspaceBreadcrumbs } from '../../components/WorkspaceNavigation';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
 import {
@@ -9,7 +11,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Badge,
@@ -94,14 +96,10 @@ export function Challenge() {
   }
   return (
     <>
-      <div className="breadcrumbs">
-        <Link href="/explore">{t('navigation.challengeLibrary')}</Link>
-        <span>/</span>
-        <span>
-          {t('challenge.investigation') + ' '}
-          {id || '—'}
-        </span>
-      </div>
+      <WorkspaceBreadcrumbs
+        parents={[{ href: '/explore', label: t('navigation.challengeLibrary') }]}
+        current={text(challenge.name, t('challenge.investigation') + ' ' + (id || '—'))}
+      />
       <ResourceState {...resource}>
         <PageTitle
           eyebrow={text(challenge.category, 'INVESTIGATION').toUpperCase()}
@@ -146,7 +144,9 @@ export function Challenge() {
                   required
                   autoComplete="off"
                 />
-                <Button disabled={action.busy || !flag.trim()}>{t('challenge.submitFlag')}</Button>
+                <Button type="submit" disabled={action.busy || !flag.trim()}>
+                  {t('challenge.submitFlag')}
+                </Button>
               </form>
               <p className="muted">
                 {number(challenge.flags_submitted)}
@@ -164,28 +164,34 @@ export function Challenge() {
             {(text(challenge.hint) || rows(challenge.hints).length > 0) && (
               <Card title={t('challenge.hints')}>
                 {text(challenge.hint) && (
-                  <details>
-                    <summary>{t('challenge.generalHint')}</summary>
-                    <p className="prose">{text(challenge.hint)}</p>
-                  </details>
+                  <Collapsible>
+                    <CollapsibleTrigger>{t('challenge.generalHint')}</CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <p className="prose">{text(challenge.hint)}</p>
+                    </CollapsibleContent>
+                  </Collapsible>
                 )}
                 {rows(challenge.hints).map((hint, i) => (
-                  <details key={text(hint.id, String(i))}>
-                    <summary>
+                  <Collapsible key={text(hint.id, String(i))}>
+                    <CollapsibleTrigger>
                       {t('common.labels.hint') + ' '}
                       {i + 1}
-                    </summary>
-                    <p className="prose">{text(hint.hint_text)}</p>
-                  </details>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <p className="prose">{text(hint.hint_text)}</p>
+                    </CollapsibleContent>
+                  </Collapsible>
                 ))}
               </Card>
             )}
             {truth(challenge.isSolved) && text(challenge.solution) && (
               <Card title={t('challenge.walkthrough')}>
-                <details>
-                  <summary>{t('challenge.revealTheSolution')}</summary>
-                  <p className="prose">{text(challenge.solution)}</p>
-                </details>
+                <Collapsible>
+                  <CollapsibleTrigger>{t('challenge.revealTheSolution')}</CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <p className="prose">{text(challenge.solution)}</p>
+                  </CollapsibleContent>
+                </Collapsible>
               </Card>
             )}
             <Card title={t('authoring.leaderboard')}>

@@ -1,8 +1,9 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { TableFilterSelect } from '../../components/TableFilters';
+import { Button } from '@/components/ui/button';
 import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
-import { Badge, Card, Empty, ResourceState, Select } from '../../components/ui.tsx';
+import { Badge, Card, Empty, ResourceState } from '../../components/ui.tsx';
 import { timestamp, number, payload, rows, text, truth } from '../../lib/data.ts';
 import { useResource } from '../../lib/state.tsx';
 import { Link, useRouter } from '../../lib/router.tsx';
@@ -15,7 +16,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 export function OperationJournalPanel() {
   const { t } = useI18n();
@@ -53,7 +54,7 @@ export function OperationJournalPanel() {
           </Button>
         }
       >
-        <Select
+        <TableFilterSelect
           label={t('operations.operationState')}
           value={state}
           options={[

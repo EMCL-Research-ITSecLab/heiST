@@ -10,7 +10,7 @@ and legacy PHP provisioning have been removed from the repository.
 
 - `frontend/src/features/`: screens grouped by the user task they support.
 - `frontend/src/components/`: accessible shared controls and display components.
-- `frontend/src/components/shadcn/`: app adapters and imported shadcn/ui primitives.
+- `frontend/src/components/ui/`: components installed by the shadcn/ui CLI.
 - `frontend/src/lib/api.ts`: same-origin transport, CSRF, errors and downloads.
 - `frontend/src/lib/state.tsx`: session lifecycle, request cancellation and actions.
 - `frontend/src/lib/router.tsx`: navigation using the browser history API.
@@ -27,12 +27,25 @@ and cookies never do. Render user content as text, and validate downloadable URL
 
 ## shadcn/ui
 
-Use the official shadcn registry when adding controls. From `frontend/`, run
-`npx shadcn@latest add <component>` and import its exports from
-`@/components/shadcn/primitives/<component>`. The CLI uses `components.json`
-to place the components and resolve imports. Keep application labels, actions
-and styles in their callers. React Aria powers sortable data grids and the
-searchable artifact picker.
+The frontend uses the ShadCN Base UI Nova preset installed with the Vite CLI.
+From `frontend/`, run `npx shadcn@latest add <component>` and import from
+`@/components/ui/<component>`. The CLI reads `components.json` for component
+placement and import aliases. Keep application labels and actions in the
+calling components. React Aria powers sortable data grids and the searchable
+artifact picker.
+
+## Administrator settings
+
+The administrator **Settings** menu groups account roles and sessions, exercise
+research grants, collection and retention, exercise pool policies, and
+registration. Account and research settings bookmarks from the earlier interface
+redirect to the corresponding Settings page.
+
+Apply migration `0029_admin_registration_policy.sql` before deploying the UI
+and API. The registration switch can pause public sign-ups and records changes
+in the database audit table. Reopening also requires the deployment's
+registration flag, lecture code, and legal configuration. The Settings page
+shows the published legal links without exposing the lecture code.
 
 ## Local checks
 

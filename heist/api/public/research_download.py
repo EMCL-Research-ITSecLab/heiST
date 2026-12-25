@@ -18,24 +18,31 @@ def _stop(process):
     process.stdout.close()
 
 
-def download(config, actor, attempt):
+def storage_command(config, alias):
     ssh_config = Path(config)
     if not ssh_config.is_absolute() or not ssh_config.is_file():
-        raise ApiError('Research export unavailable', 503)
+        raise ApiError('Research storage unavailable', 503)
     try:
-        process = subprocess.Popen(
+        return subprocess.Popen(
             ['ssh', '-F', str(ssh_config), '-T', '-o', 'BatchMode=yes',
              '-o', 'StrictHostKeyChecking=yes', '-o', 'ForwardAgent=no',
              '-o', 'ClearAllForwardings=yes', '-o', 'ConnectTimeout=5',
              '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
-             '--', 'heist-research-export'],
+             '--', alias],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
     except OSError:
         raise ApiError('Research storage unavailable', 503) from None
+
+
+def _start(config, actor, attempt, *, probe=False):
+    process = storage_command(config, 'heist-research-export')
     try:
+        payload = {'actor_id': actor, 'attempt_id': attempt}
+        if probe:
+            payload['probe'] = True
         with process.stdin as request:
-            request.write(json.dumps({'actor_id': actor, 'attempt_id': attempt}).encode() + b'\n')
+            request.write(json.dumps(payload).encode() + b'\n')
         deadline = time.monotonic() + 15
         status = bytearray()
         while len(status) < 3:
@@ -48,9 +55,20 @@ def download(config, actor, attempt):
             status.extend(chunk)
         if status != b'OK\n':
             raise OSError
-    except OSError:
+        if probe and process.wait(timeout=max(0.01, deadline - time.monotonic())) != 0:
+            raise OSError
+    except (OSError, subprocess.TimeoutExpired):
         _stop(process)
         raise ApiError('Research storage unavailable', 503) from None
+    return process
+
+
+def check_export(config, actor, attempt):
+    _stop(_start(config, actor, attempt, probe=True))
+
+
+def download(config, actor, attempt):
+    process = _start(config, actor, attempt)
 
     def stream():
         try:
@@ -62,6 +80,7 @@ def download(config, actor, attempt):
             _stop(process)
 
     response = Response(stream(), mimetype='application/zstd')
+    response.headers['Cache-Control'] = 'private, no-store'
     response.headers['Content-Disposition'] = f'attachment; filename="heist-attempt-{attempt}.tar.zst"'
     response.call_on_close(lambda: _stop(process))
     return response

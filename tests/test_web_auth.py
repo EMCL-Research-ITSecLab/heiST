@@ -120,6 +120,47 @@ class PublicAuthenticationTests(unittest.TestCase):
         result = self.request('research/attempts').json['data']
         self.assertEqual(result, {'attempts': [], 'next_before': None})
 
+    def test_monitoring_inspection_requires_current_role_and_same_origin(self):
+        admin_route = 'admin/instances/101/inspection'
+        archive_route = 'research/attempts/91/inspection'
+        self.assertEqual(self.request(admin_route).status_code, 401)
+        self.login()
+        self.app.config['RESEARCH_CATALOG_ENABLED'] = True
+        self.assertEqual(self.request(archive_route).status_code, 404)
+        self.app.config['RESEARCH_INSPECT_SSH_CONFIG'] = '/fixture/archive-ssh.conf'
+        self.assertEqual(self.request(admin_route).status_code, 403)
+        self.assertEqual(self.request(archive_route).status_code, 404)
+        self.assertEqual(self.request(archive_route, headers={'Sec-Fetch-Site':'cross-site'}).status_code, 403)
+
+    def test_admin_collection_policy_rejects_stale_updates_and_audits_changes(self):
+        self.login()
+        self.app.config['RESEARCH_CATALOG_ENABLED'] = True
+        route = 'admin/research/collection'
+        self.assertEqual(self.request(route).status_code, 403)
+        self.update_user('is_admin=TRUE')
+        listing = self.request('admin/research/grants?page=1')
+        self.assertEqual(listing.status_code, 200)
+        self.assertIn('grants', listing.json['data'])
+        initial = self.request(route).json['data']
+        packets = next(stream for stream in initial['streams'] if stream['kind'] == 'packets')
+        payload = {'kind': 'packets', 'enabled': False, 'revision': packets['revision']}
+        self.assertEqual(self.request(route, 'PUT', json={**payload, 'enabled': 'false'}).status_code, 400)
+        rejected = self.request(route, 'PUT', json=payload, headers={'X-CSRF-Token': 'invalid'})
+        self.assertEqual(rejected.status_code, 403)
+        updated = self.request(route, 'PUT', json=payload)
+        self.assertEqual(updated.status_code, 200, updated.json)
+        result = {stream['kind']: stream for stream in updated.json['data']['streams']}
+        self.assertFalse(result['packets']['enabled'])
+        self.assertTrue(result['host-events']['enabled'])
+        self.assertEqual(self.request(route, 'PUT', json={**payload, 'enabled': True}).status_code, 409)
+        self.assertEqual(self.request(route, 'PUT', json={
+            **payload, 'enabled': True, 'revision': result['packets']['revision'],
+        }).status_code, 200)
+        with closing(self.psycopg2.connect(**self.settings)) as db, db.cursor() as cursor:
+            cursor.execute("""SELECT enabled FROM public.research_collection_audit
+                              WHERE actor_id=%s AND kind='packets' ORDER BY revision""", (self.user_id,))
+            self.assertEqual(cursor.fetchall(), [(False,), (True,)])
+
     def test_research_retention_api_requires_current_preview_and_admin(self):
         self.login()
         self.app.config['RESEARCH_CATALOG_ENABLED'] = True
@@ -193,6 +234,41 @@ class PublicAuthenticationTests(unittest.TestCase):
             with connection.cursor() as cursor:
                 cursor.execute('SELECT a.policy_version,a.imprint_url,a.privacy_url,a.terms_url,a.accepted_at IS NOT NULL FROM public.registration_acceptances a JOIN public.users u ON u.id=a.user_id WHERE u.username=%s',(value['username'],))
                 self.assertEqual(cursor.fetchone(),(value['legal_version'],'https://example.invalid/impressum','https://example.invalid/privacy','https://example.invalid/terms',True))
+
+    def test_admin_registration_setting_controls_signup_and_respects_deployment_policy(self):
+        value = self.registration_body()
+        self.login()
+        route = 'admin/settings/registration'
+        self.assertEqual(self.request(route).status_code, 403)
+        self.update_user('is_admin=TRUE')
+        policy = self.request(route).json['data']
+        self.assertTrue(policy['configured'])
+        self.assertNotIn('test-lecture-code', str(policy))
+        toggle = {'enabled': False, 'revision': policy['revision']}
+        try:
+            self.assertEqual(self.request(route, 'PUT', json=toggle,
+                                         headers={'X-CSRF-Token':'invalid'}).status_code, 403)
+            closed = self.request(route, 'PUT', json=toggle)
+            self.assertEqual(closed.status_code, 200, closed.json)
+            current = closed.json['data']
+            self.assertFalse(self.request('site').json['data']['registration_enabled'])
+            self.assertEqual(self.request('signup', 'POST', json=value).status_code, 403)
+            self.assertIsNone(self.repo.call('web_auth_record', value['username'], one=True))
+            self.assertEqual(self.request(route, 'PUT', json={**toggle, 'enabled':True}).status_code, 409)
+            self.app.config['REGISTRATION_ENABLED'] = False
+            resume = {'enabled':True, 'revision':current['revision']}
+            self.assertEqual(self.request(route, 'PUT', json=resume).status_code, 409)
+            self.app.config['REGISTRATION_ENABLED'] = True
+            self.assertEqual(self.request(route, 'PUT', json=resume).status_code, 200)
+            self.assertTrue(self.request('site').json['data']['registration_enabled'])
+            with closing(self.psycopg2.connect(**self.settings)) as db, db.cursor() as cursor:
+                cursor.execute('SELECT enabled FROM public.web_registration_audit WHERE actor_id=%s ORDER BY revision',
+                               (self.user_id,))
+                self.assertEqual(cursor.fetchall(), [(False,), (True,)])
+        finally:
+            with closing(self.psycopg2.connect(**self.settings)) as db, db.cursor() as cursor:
+                cursor.execute('UPDATE public.web_registration_policy SET enabled=TRUE WHERE singleton')
+                db.commit()
 
     def test_registration_is_closed_without_operator_settings(self):
         for key in ('LECTURE_SIGNUP_TOKEN','TERMS_URL','PRIVACY_URL','LEGAL_VERSION'):
@@ -283,6 +359,7 @@ class RegistrationSettingsTests(unittest.TestCase):
         from unittest.mock import Mock
         factory=Mock(side_effect=AssertionError('Site settings must not access SQL'))
         app=create_app({'TESTING':True,'WEB_SESSION_SECRET':'a'*64,'MAINTENANCE_FILE':'/proc/self/status',
+                        'LECTURE_SIGNUP_TOKEN':'test-lecture-code',
                         'IMPRINT_URL':'https://example.invalid/impressum','PRIVACY_URL':'https://example.invalid/privacy','TERMS_URL':'https://example.invalid/terms'},repository_factory=factory)
         response=app.test_client().get('/api/site',base_url='https://localhost')
         self.assertEqual(response.status_code,200)

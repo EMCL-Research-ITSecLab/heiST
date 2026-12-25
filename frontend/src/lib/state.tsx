@@ -86,6 +86,7 @@ export function useResource(path: string, poll = 0) {
     [loading, setLoading] = useState(true),
     [error, setError] = useState('');
   const [version, setVersion] = useState(0);
+  const pollRequest = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     let pending = false;
@@ -108,16 +109,19 @@ export function useResource(path: string, poll = 0) {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
+    pollRequest.current = load;
     void load();
-    const interval = poll
-      ? window.setInterval(() => {
-          if (!document.hidden) void load();
-        }, poll)
-      : undefined;
     return () => {
       controller.abort();
-      if (interval) clearInterval(interval);
+      pollRequest.current = null;
     };
+  }, [path, version]);
+  useEffect(() => {
+    if (!poll) return;
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void pollRequest.current?.();
+    }, poll);
+    return () => clearInterval(interval);
   }, [path, version, poll]);
   return { data, loading, error, reload: () => setVersion((v) => v + 1) };
 }

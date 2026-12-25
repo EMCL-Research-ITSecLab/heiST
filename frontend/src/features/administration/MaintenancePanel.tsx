@@ -1,11 +1,11 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { Badge, Card, ResourceState } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth } from '../../lib/data.ts';
 import { Link } from '../../lib/router.tsx';
 import { useResource } from '../../lib/state.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { DataTable } from '../../components/shadcn/DataTable.tsx';
+import { DataTable } from '../../components/DataTable.tsx';
 
 export function MaintenancePanel() {
   const { t } = useI18n();
@@ -81,9 +81,7 @@ export function MaintenancePanel() {
             </dd>
           </div>
         </dl>
-        <Link href="/operations?tab=health">
-          {t('maintenance.inspectBackupArchiveAndServiceEvidence')}
-        </Link>
+        <Link href="/monitoring">{t('maintenance.inspectBackupArchiveAndServiceEvidence')}</Link>
       </Card>
       <Card title={t('maintenance.recordedReleaseTransactions')}>
         {truth(data.unavailable) && (

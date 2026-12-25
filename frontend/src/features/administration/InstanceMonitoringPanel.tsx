@@ -10,7 +10,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 function timestamp(value: unknown) {
   const date = new Date(text(value));

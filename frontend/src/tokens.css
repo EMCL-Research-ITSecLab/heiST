@@ -6,7 +6,7 @@
   --surface: #fff;
   --subtle: #f1f4f6;
   --ink: #192b3d;
-  --muted: #6d7e8f;
+  --muted-text: #6d7e8f;
   --placeholder: #95a2b0;
   --line: #e4e9ee;
   --line-strong: #d5dde6;
@@ -33,7 +33,7 @@
   --surface: #1e1e1e;
   --subtle: #242424;
   --ink: #fcfcfc;
-  --muted: #9aaabd;
+  --muted-text: #9aaabd;
   --placeholder: #6e8095;
   --line: #333333;
   --line-strong: #555555;

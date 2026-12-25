@@ -1,4 +1,5 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge, Card, Confirm, Field, Notice, ResourceState } from '../../components/ui.tsx';
@@ -45,85 +46,88 @@ export function OperationHistoryPanel({
           {truth(data.truncated) && <p className="notice">{t('operations.historyLimitHint')}</p>}
           {rows(data.operations).length ? (
             rows(data.operations).map((operation) => (
-              <details key={text(operation.id)}>
-                <summary>
+              <Collapsible key={text(operation.id)}>
+                <CollapsibleTrigger>
                   <Badge tone={operation.state === 'NEEDS_REVIEW' ? 'warning' : ''}>
                     {text(operation.state)}
                   </Badge>{' '}
                   {text(operation.action)} · {timestamp(operation.started)}
-                </summary>
-                <dl className="diagnostic-grid">
-                  <dt>{t('overview.operation')}</dt>
-                  <dd>
-                    <code>{text(operation.id)}</code>
-                  </dd>
-                  <dt>{t('audit.administrator')}</dt>
-                  <dd>{operation.actor ? '#' + number(operation.actor) : 'Not recorded'}</dd>
-                  <dt>{t('operations.stage')}</dt>
-                  <dd>{text(operation.stage, 'Not recorded').replaceAll('_', ' ')}</dd>
-                  <dt>{t('operations.finished')}</dt>
-                  <dd>{timestamp(operation.finished)}</dd>
-                  {number(operation.instance_id) > 0 && (
-                    <>
-                      <dt>{t('instances.instance')}</dt>
-                      <dd>
-                        <Link href={'/manage-instances?instance=' + number(operation.instance_id)}>
-                          #{number(operation.instance_id)}
-                        </Link>
-                      </dd>
-                    </>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <dl className="diagnostic-grid">
+                    <dt>{t('overview.operation')}</dt>
+                    <dd>
+                      <code>{text(operation.id)}</code>
+                    </dd>
+                    <dt>{t('audit.administrator')}</dt>
+                    <dd>{operation.actor ? '#' + number(operation.actor) : 'Not recorded'}</dd>
+                    <dt>{t('operations.stage')}</dt>
+                    <dd>{text(operation.stage, 'Not recorded').replaceAll('_', ' ')}</dd>
+                    <dt>{t('operations.finished')}</dt>
+                    <dd>{timestamp(operation.finished)}</dd>
+                    {number(operation.instance_id) > 0 && (
+                      <>
+                        <dt>{t('instances.instance')}</dt>
+                        <dd>
+                          <Link href={'/manage-instances/' + number(operation.instance_id)}>
+                            #{number(operation.instance_id)}
+                          </Link>
+                        </dd>
+                      </>
+                    )}
+                    {number(operation.cancelled_by) > 0 && (
+                      <>
+                        <dt>{t('operations.cancelledBy')}</dt>
+                        <dd>#{number(operation.cancelled_by)}</dd>
+                      </>
+                    )}
+                    {number(operation.resolved_by) > 0 && (
+                      <>
+                        <dt>{t('operations.reconciledBy')}</dt>
+                        <dd>#{number(operation.resolved_by)}</dd>
+                      </>
+                    )}
+                  </dl>
+                  <ol>
+                    {rows(operation.events).map((event, index) => (
+                      <li key={index}>
+                        {timestamp(event.at)} · {text(event.stage).replaceAll('_', ' ')}
+                      </li>
+                    ))}
+                  </ol>
+                  {operation.state === 'NEEDS_REVIEW' && (
+                    <p className="notice">{t('operations.reconciliationWarning')}</p>
                   )}
-                  {number(operation.cancelled_by) > 0 && (
-                    <>
-                      <dt>{t('operations.cancelledBy')}</dt>
-                      <dd>#{number(operation.cancelled_by)}</dd>
-                    </>
+                  {((truth(operation.managed_queue) && operation.state === 'QUEUED') ||
+                    (operation.state === 'NEEDS_REVIEW' &&
+                      (truth(operation.managed_queue) ||
+                        row(data.current).id === operation.id))) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="secondary small"
+                      onClick={() => {
+                        action.clear();
+                        setReason('');
+                        setConfirmation('');
+                        setPending({
+                          id: text(operation.id),
+                          kind:
+                            operation.state === 'QUEUED'
+                              ? 'cancel'
+                              : truth(operation.managed_queue)
+                                ? 'resolve'
+                                : 'reconcile',
+                        });
+                      }}
+                    >
+                      {operation.state === 'QUEUED'
+                        ? t('common.cancelQueuedOperation')
+                        : t('common.recordReconciliation')}
+                    </Button>
                   )}
-                  {number(operation.resolved_by) > 0 && (
-                    <>
-                      <dt>{t('operations.reconciledBy')}</dt>
-                      <dd>#{number(operation.resolved_by)}</dd>
-                    </>
-                  )}
-                </dl>
-                <ol>
-                  {rows(operation.events).map((event, index) => (
-                    <li key={index}>
-                      {timestamp(event.at)} · {text(event.stage).replaceAll('_', ' ')}
-                    </li>
-                  ))}
-                </ol>
-                {operation.state === 'NEEDS_REVIEW' && (
-                  <p className="notice">{t('operations.reconciliationWarning')}</p>
-                )}
-                {((truth(operation.managed_queue) && operation.state === 'QUEUED') ||
-                  (operation.state === 'NEEDS_REVIEW' &&
-                    (truth(operation.managed_queue) || row(data.current).id === operation.id))) && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="secondary small"
-                    onClick={() => {
-                      action.clear();
-                      setReason('');
-                      setConfirmation('');
-                      setPending({
-                        id: text(operation.id),
-                        kind:
-                          operation.state === 'QUEUED'
-                            ? 'cancel'
-                            : truth(operation.managed_queue)
-                              ? 'resolve'
-                              : 'reconcile',
-                      });
-                    }}
-                  >
-                    {operation.state === 'QUEUED'
-                      ? t('common.cancelQueuedOperation')
-                      : t('common.recordReconciliation')}
-                  </Button>
-                )}
-              </details>
+                </CollapsibleContent>
+              </Collapsible>
             ))
           ) : (
             <p>{t('operations.noOperationHistoryRecorded')}</p>

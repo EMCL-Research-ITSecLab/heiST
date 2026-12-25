@@ -14,3 +14,17 @@ GRANT EXECUTE ON FUNCTION api.research_queue_expired_deletion(), api.research_cl
 GRANT EXECUTE ON FUNCTION api.research_begin_export(BIGINT,BIGINT),
     api.research_export_authorized(BIGINT,BIGINT) TO :"export_role";
 COMMIT;
+
+-- Run after migration 0026 with -v inspection_role=heist_research_inspection.
+\if :{?inspection_role}
+BEGIN;
+GRANT USAGE ON SCHEMA api TO :"inspection_role";
+GRANT EXECUTE ON FUNCTION api.research_inspection_chunk(BIGINT,BIGINT,BOOLEAN,TEXT) TO :"inspection_role";
+COMMIT;
+\endif
+
+-- Assign after migration 0027, before restarting the packet pipeline.
+BEGIN;
+GRANT EXECUTE ON FUNCTION api.research_packet_scope(BIGINT,BIGINT,BIGINT) TO :"packet_role", :"receiver_role";
+GRANT EXECUTE ON FUNCTION api.research_commit_internal_packet(BIGINT,BIGINT,TEXT,BIGINT,TIMESTAMPTZ,TIMESTAMPTZ,BIGINT,BIGINT,TEXT,BIGINT,BIGINT,BIGINT) TO :"receiver_role";
+COMMIT;

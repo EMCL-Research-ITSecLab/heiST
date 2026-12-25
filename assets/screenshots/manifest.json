@@ -3,89 +3,113 @@
   "data": "synthetic documentation fixtures; not an installed-platform acceptance test",
   "aliases": {
     "/": "landing",
-    "/profile_public?username=investigator": "public_profile"
+    "/profile_public?username=investigator": "public_profile",
+    "/monitoring?instance=101": "monitoring_packets",
+    "/operations?tab=health": "platform_health",
+    "/manage-users": "users",
+    "/research-attempts/settings": "research_settings"
   },
   "browser": "161.0.8219.4",
   "sources": {
-    "frontend/src/App.tsx": "f91a802f0972e94c0a020d077014fe96c76fed58beb7d56abfbca5529c8176f0",
+    "frontend/src/App.tsx": "2ea0d318523f0d9fb2fe1245af4be0c46266eb9495e7657f71aafa8b29823cb8",
+    "frontend/src/components/AccountMenu.tsx": "c1cdb8ff82794dd339740ae29295bb0c9de7c70730d39105a1354f511bbb6172",
     "frontend/src/components/AchievementIcon.tsx": "c90a2c56e8412858868365ad591b624ecd913e88203b1aae2f900f225e39388f",
-    "frontend/src/components/AppShell.tsx": "a6c105fca1a2148974491d7c62f651e6f23d8ae2820c37a823e466dcf93463a3",
-    "frontend/src/components/NetworkPreview.tsx": "266122db07ac5dd6aefa1e97e1db2ac24c9b59e5b99172d91f3ad81b7c2a33b1",
-    "frontend/src/components/Overlay.tsx": "4496dec33bbf8beae67d8dcde707e541533c41664b08ee642d09137d068594fe",
-    "frontend/src/components/shadcn/AccountMenu.tsx": "8f81569b01b0a36e7590a6fc1f96a65e9b987549c0fbf2e127fa5291998c5508",
-    "frontend/src/components/shadcn/ArtifactSelect.tsx": "b988adb7142aa9c24feee755e111c33b43b2c409c19e7600c5a8ff929109ce07",
-    "frontend/src/components/shadcn/Avatar.tsx": "0ccea9e584df800cb0d02138fc986ce1c883ba98f19451ea0e7563c53fc7f808",
-    "frontend/src/components/shadcn/Controls.tsx": "6d86936ba0229fea372bed05f2781ca9f1d8b703d2da3e51e0e3642e1c02beba",
-    "frontend/src/components/shadcn/DataTable.tsx": "a7a753edb495fed2f6053e7f3041b7f5c43f8c0c08613efa4cffce2b3fdf5ee3",
-    "frontend/src/components/shadcn/DialogSurface.tsx": "409c5af549bba1bf5b3b57efabbd60a17114a5953ea08f2ddd3683ebe5619e9b",
-    "frontend/src/components/shadcn/FileField.tsx": "9512898f58abb30784cf679203803a5863f1eabd288fbbdf92cc510003f733a0",
-    "frontend/src/components/shadcn/NavLink.tsx": "964f41af8421f57cc3cebf9b70d6a6da720951913fc5820b8eba9b0b9f0622bc",
-    "frontend/src/components/shadcn/primitives/avatar.tsx": "3b984072330e1a34da6f5d6341aa0382682450481dcf5433bd2f8f60099aba55",
-    "frontend/src/components/shadcn/primitives/badge.tsx": "81242367c313f71452875230f816e40f0cfa63bba2a48a6b8b87fff139126e25",
-    "frontend/src/components/shadcn/primitives/button.tsx": "0a208c9d7e7f3c91d1104b528c5af07ab95f86d8d2a1598a4e4d697867225f5c",
-    "frontend/src/components/shadcn/primitives/dialog.tsx": "cdceba629f1ba4884e17efdc7b1af3efa0fc38a32ec55e1bf7c28d7d6154fb3b",
-    "frontend/src/components/shadcn/primitives/dropdown-menu.tsx": "96cdcc1b91de49b3b4614310cf4c3f83d6ddbf49dce1174dbba2106cd3661bd2",
-    "frontend/src/components/shadcn/primitives/progress.tsx": "16947094946f5f3e5ac2646f1b2ebdd6f2c8aca6a33aa848f60415d73d97f48a",
-    "frontend/src/components/shadcn/primitives/switch.tsx": "c89ffeea3d68a7db0a0a20daf96a7da254e06c87b01a1b96641b7a43cab343f0",
-    "frontend/src/components/shadcn/primitives/table.tsx": "4b209bbe732426b2ec869448cc864127134e808d47cb7c60fcf2fa4fdb2b719a",
-    "frontend/src/components/shadcn/primitives/utils.ts": "9304a861c8673bee09e0f12de31773abbde503b02e59dfd74763ddec2e37cf05",
-    "frontend/src/components/ui.tsx": "aecfd5b5d46b9de72d27669b8d3423923ed11f8d5194acedabedd23642d74005",
+    "frontend/src/components/AppShell.tsx": "f073519b870a806a175e3546b3fefed1c6fd9181da3b12409efa1fabab9d1359",
+    "frontend/src/components/ArtifactSelect.tsx": "5defbd9900bdbe7b1b9dd174fb60f1bebba007b1536d0f2538f26000a9050087",
+    "frontend/src/components/Avatar.tsx": "deaf7b02885aa1dce9ae42ad459629ceac4cb3a1c63685a9cec540e00cf4cf93",
+    "frontend/src/components/Controls.tsx": "7dfb6428beda1a5032d0ca6a3459065e9e60d3f20cef0d9df0d15c680d0fa6e3",
+    "frontend/src/components/DataTable.tsx": "f9601060ca0cdabf1445fe1aa33501ae531954d0115aca232d86d1242686b331",
+    "frontend/src/components/DialogSurface.tsx": "963a16ed2c7c9e383ccd17e29a6cfdb53209dd744de6e0a4d787a848caf92e51",
+    "frontend/src/components/FileField.tsx": "9f5b2834dc9e7f54c7c8e2ce11b9b8d355c8f2bb780bded12fbd8aabadddd345",
+    "frontend/src/components/NavLink.tsx": "dc7706ad774df76b649a6c6d37d5786ca5b582ff7bd78aaaee2d3f8ea3f68028",
+    "frontend/src/components/NetworkPreview.tsx": "15283e6a43d1d0aa6e8b22459e64c232e3fd319b2be1a4e407583f969333b841",
+    "frontend/src/components/TableFilters.tsx": "04bf27aa355f0ee82902b40e758aa95fffc3a34318b507d0c25c16f8425ed203",
+    "frontend/src/components/TablePagination.tsx": "8b66213779ac1f05720f3f0a3e18d34e8071e95e586a24ec881f8760ddf4a952",
+    "frontend/src/components/WorkspaceNavigation.tsx": "3fb53b300a58f5d3705208cb5a24cb63f0e58aa4f241c95ba05be36956126168",
+    "frontend/src/components/ui/alert.tsx": "a121ee1c212800bb5017ed0a0923a3c86a7ad74e94efd01229df4459c2cb65f7",
+    "frontend/src/components/ui/avatar.tsx": "244d0e214270072943a27f271f9ab6aded4ac4b588c0b3cd8074a273ec591e88",
+    "frontend/src/components/ui/badge.tsx": "942af8fe1a8d6de352eccf127235d1884b46870f4b680485c7fe9c7e30d5b2d2",
+    "frontend/src/components/ui/breadcrumb.tsx": "247f297d520cb679c54de710fdd4cddb7cc4273e403eba7867aa404a3a0f946f",
+    "frontend/src/components/ui/button.tsx": "4be386b6fa62073e6ce11ff07dc078ae7dcb5255eef51989e2afb30e2c35c21c",
+    "frontend/src/components/ui/card.tsx": "d9c629addb0e4ee357070902c8d7e3f975f9b95c5450e349bf15c80aeaeb046b",
+    "frontend/src/components/ui/chart.tsx": "10ffbb8d25a5a6ce7446a1c9aebee397fe795eda09e8d2def70dfa643cf37831",
+    "frontend/src/components/ui/checkbox.tsx": "4d497d343fc50098b4c3b815fea3b68443e018bb2287a22cb8360f3bf4de29b0",
+    "frontend/src/components/ui/collapsible.tsx": "3874f47a3844a0211277fcfc3628dd7c0ad88c2ca0713f5efd1a43d74c635dc0",
+    "frontend/src/components/ui/dialog.tsx": "bc36f952b3924ca6e5ec52babc0236a05116bee4a74038b43ced06b2c9cd15ed",
+    "frontend/src/components/ui/dropdown-menu.tsx": "03b06c4f95ebb06f0744be1e290ae8ffee6d6de24ab4626cb24660b71f4a3d23",
+    "frontend/src/components/ui/empty.tsx": "06285d52e247de44b7a8f54514f9d69ffb230f31a5fb789ef932ee58ae3f4e17",
+    "frontend/src/components/ui/field.tsx": "05eec9926a9b29f6c5b29a813e9c2a59e98b4aa2bf765ab0c9245b0becd2aadd",
+    "frontend/src/components/ui/input.tsx": "84133eccf3e1690c48fa0e2ed4fe843fcc8b2f48a4a7ec120dffddb9eb2f3cef",
+    "frontend/src/components/ui/label.tsx": "4fbffeb5f2dc0a59659ebf93251476dcb371c16b5be1f5a0f3cb34618d4ac78e",
+    "frontend/src/components/ui/native-select.tsx": "1509eb3aca1fdca6d5a9fbdfc66dfd170f4a945c4aecce44fa8f85576be4ef4a",
+    "frontend/src/components/ui/pagination.tsx": "d82ac3a461f06d0f9a0000f3fb89c1182de3563f57dba5bff23a1324100e4fae",
+    "frontend/src/components/ui/progress.tsx": "58a025dd3899ca5c99f699e66c9c88f87f1feb0e75be70994391389d909b19a2",
+    "frontend/src/components/ui/separator.tsx": "c737971ed10f8d6ff2ce790667787fb02108948d5d46192f560381429704e10c",
+    "frontend/src/components/ui/spinner.tsx": "88554545f6388ccbb3f7aea7fba59911f5466fe9b5f9cf19796c328216bbb7c0",
+    "frontend/src/components/ui/switch.tsx": "9ab5fba2c8b572f3d9dde9bb561507b42f220a4a1d1cd4ed2ad00aa13d2d99b4",
+    "frontend/src/components/ui/table.tsx": "ef5ae619908d027bb8c9a25cd6d4423a47a6ef8667c4f1026c83562cd16cb2b9",
+    "frontend/src/components/ui/textarea.tsx": "675534ca2e4555c34908716539d4bea596a0d74e00b516dd88a2e47ac51ae218",
+    "frontend/src/components/ui.tsx": "dfc7e122b36d2cac56f0e571513cc0967b0dda25fcee852323b0d9d332c51c02",
     "frontend/src/env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
-    "frontend/src/features/account/ProfilePage.tsx": "a2081ddfd3cd17e85491b4b4737526fe03d63de058c7cb7f9715b0235b5e0475",
-    "frontend/src/features/account/TrainingPreferencePanel.tsx": "834d651c10ea9fb4a310edce5fe661cd2caa23a8c2bb7437bf837dc312efbfce",
-    "frontend/src/features/administration/ActivityPanel.tsx": "bfdaba52fb0ac7182d3f1f352ea200649a2aeec1c8232d51f68ba810e2a4da05",
-    "frontend/src/features/administration/AdministratorAuditPanel.tsx": "8535d2279a4291d99f7789b6926ab28b84e046d61963590d959822bb88f8a303",
-    "frontend/src/features/administration/AnnouncementManagementPage.tsx": "3619e1853d535b107983782dcf5587eed51b0c23cce98e55a992375e10de5af7",
-    "frontend/src/features/administration/ArtifactsPage.tsx": "b076b96447be4bd6b65405dac3a018ad83a28fb4f3ac65838b0fdb1138fe910e",
-    "frontend/src/features/administration/ChallengeEditorPage.tsx": "aa2eadd43be47e06abbd20f6940e08e00d192711dfbc5f32cb72dc5e70b2b280",
-    "frontend/src/features/administration/ChallengeManagementPage.tsx": "42c44179a3b1fb9fb956b634cb466064223eaf2754bd14336f2989a7154fc202",
-    "frontend/src/features/administration/ExerciseHistoryPanel.tsx": "9bf157c207e6a3e7e1818ffe28625e1d4ebdee99f869fe9d4448079921ece79c",
-    "frontend/src/features/administration/GradingPanel.tsx": "a7f052449ac04765a828e5359c7d6a06b2b111da9399ff33c2bede7e42ee4ae1",
+    "frontend/src/features/account/ProfilePage.tsx": "4f9dd11d371ea790b61fca4f69e1db11c82f452b9d2e1a58cf7fa8b0704c4c82",
+    "frontend/src/features/account/TrainingPreferencePanel.tsx": "26896245e52903858b5c425ba4cc4389b8f4c4917d41ee59ea62a66e93e215e7",
+    "frontend/src/features/administration/AdminSettingsPage.tsx": "b6f4b5d414472995ddfe9d4083b068f982bc61ec46422572e6339b3f30352125",
+    "frontend/src/features/administration/AdministratorAuditPanel.tsx": "a6f36998e9b8e03628f73e409155da1ec5f7b31f45da4cfcb6c8f7483876c494",
+    "frontend/src/features/administration/AnnouncementManagementPage.tsx": "b8bd3659c5719fb5856520d4fe3cb7bf325a7fbbdcf1f21e6502db39fcc3177b",
+    "frontend/src/features/administration/ArtifactsPage.tsx": "ddd35fe87b2f9e884d3a7a9cd099eaf0d8ba68f5b7eb71689f2b842cf5fe87fa",
+    "frontend/src/features/administration/ChallengeEditorPage.tsx": "06ab37198f53460aef3916373da10bbcc936f5ce4837507f1650f570974cec9f",
+    "frontend/src/features/administration/ChallengeManagementPage.tsx": "95a8956c6bbc9402288033619779b3e70cecfd8e75637434454e73b29cb0a366",
+    "frontend/src/features/administration/ExerciseHistoryPanel.tsx": "ae477e55d60e1f8ac400f7bedbb0bdfe483a30b33022a637b7a3e433dd692f2e",
+    "frontend/src/features/administration/GradingPanel.tsx": "e3bb28681759f533f4ee11bf1b50a4d62e2ecedab0656b6b95a2bad0442b740d",
     "frontend/src/features/administration/InstanceActionDialog.tsx": "4b52b2be6efd0ecf1712e8723e023d5c3a8896f0b1d058cdb9c089a15e138924",
-    "frontend/src/features/administration/InstanceDetailsPanel.tsx": "650309746205df8148810a21d4d9fd0518f94812f8319fa964270ce437162174",
-    "frontend/src/features/administration/InstanceManagementPage.tsx": "f7b10a84232e6ce96b5fcf44b16700447bfa2710779a82f808017017e63f9da5",
-    "frontend/src/features/administration/InstanceMonitoringPanel.tsx": "e2ab7e5cae0acf1340664a8a8f4f68f329a5f17a4ca4c36c42e5a34115699e51",
-    "frontend/src/features/administration/MaintenancePanel.tsx": "368852fe3c37a73e14f1789e8f86a0f2efbfb76b337ac884afa9387229c3df03",
-    "frontend/src/features/administration/ManagementOverview.tsx": "2f11679f2ed3c64029e42f7d88cf8ae47bcec0246c197b33ba82283e28f6fb67",
-    "frontend/src/features/administration/MonitoringPanel.tsx": "2d845ddef179f949f1d2bbcdb1e497cd09659978ef2b9a9e4ad9f9d85434095b",
-    "frontend/src/features/administration/OperationHistoryPanel.tsx": "114876288c8169418f0f60b590cdee2d40e3c5416e077a2f6df8b0a65df24228",
-    "frontend/src/features/administration/OperationJournalPanel.tsx": "f8a98d5c917d03b32fe2a20d66d451d56a329c0cc71ba81eb7dfb7a94e218794",
-    "frontend/src/features/administration/OperationsPage.tsx": "e6cb1335528001210bdcd4e67ed9ff7fc146bcc01dcb90a44503fbe7f13baff1",
-    "frontend/src/features/administration/PlatformStatusPanel.tsx": "78df4a8cd77095cc75f0912d4539c5765f68da7a543e1c9bc107b3413c4c018e",
-    "frontend/src/features/administration/PoolEditor.tsx": "d7f8cb220d314d87e99ab3aa1dd82bbe261450260212a521fea82482e3d52d7f",
-    "frontend/src/features/administration/ResearchAttemptsPage.tsx": "86127c6582769a5ddd0afc6e241edfc27938970f617ff34c3cb9fef41a804b93",
-    "frontend/src/features/administration/UserManagementPage.tsx": "924e8d216a5df99da4268190a10486bde99cf85967d1be7d1b93bcd6d64c6527",
+    "frontend/src/features/administration/InstanceDetailsPanel.tsx": "f94267204de4b74aa171a744112e83d812edb9017e24dda7aca047662c8d0c2c",
+    "frontend/src/features/administration/InstanceManagementPage.tsx": "647fa3ba5c1d250db356c9ce638c3376b49253b8f6407f30c8d8d05f14b21706",
+    "frontend/src/features/administration/InstanceMonitoringPanel.tsx": "acc9ad217b53dee0df62aa6bb075126fffd626dd4f4658b3b268a3c95cef902b",
+    "frontend/src/features/administration/MaintenancePanel.tsx": "b7a7c1678c49eb032aafbb8bcdb229892d07a7ec6efbba9ddc78231c81de1bc1",
+    "frontend/src/features/administration/ManagementOverview.tsx": "10317ab7d6271a342dbc2919707cd5e68085190ea39a75408998a14de0867ee9",
+    "frontend/src/features/administration/MonitoringPanel.tsx": "c3c7960e9531735a9f9d5347b4495a55952d2527253485e47f4830eca4939cb9",
+    "frontend/src/features/administration/OperationHistoryPanel.tsx": "7b5e3b75df7ffeb77ca9176cb9e49ee2d7c2d456cafd3431c75436c7100b83d9",
+    "frontend/src/features/administration/OperationJournalPanel.tsx": "0514f862744976d06b4f590ef89cedb5b2f10339476441ae9cf8175f340973ab",
+    "frontend/src/features/administration/OperationsPage.tsx": "43a09638db8c3dcba7cdeb6d5134e73a7866422e488458609bc4f95ae7cb5e49",
+    "frontend/src/features/administration/PlatformStatusPanel.tsx": "cc5f4e2ec91cd1a29e475bdbf8eb06f7c49c6a28ebc273aa50b2455dffbf7829",
+    "frontend/src/features/administration/PoolEditor.tsx": "3a3a5dc9ce417d4aa71b40f98f6b69f543e267ed8167464e6610082ab808740b",
+    "frontend/src/features/administration/ResearchAttemptsPage.tsx": "132bce33bbc0b9987459036e5f212aeb3986f8f4b5b6d8a458213664a758f54d",
+    "frontend/src/features/administration/UserManagementPage.tsx": "6fe5f974af2c77a3437a0079db9ff3097a5650d1d6df744ef7975356c2a35254",
     "frontend/src/features/administration/useArtifactUpload.ts": "342765415cd9ed12d5db5b4d9f87ca52562efabb4ebfecc964fe7ea81dedf316",
-    "frontend/src/features/auth/AuthPage.tsx": "9ca7dae0249717c4696a91e1d51cbd483e73c68d3ea105b0d82151ebd2fcb437",
-    "frontend/src/features/challenges/ChallengePage.tsx": "3d12a2024b727bd3fb709994b47d166e421ad232277d4eb7f996ff77240927f1",
-    "frontend/src/features/challenges/ExplorePage.tsx": "037c3ab932ed50d8d54930aae0723e935b016bbfc45e6a1a6fca1de950b429fe",
+    "frontend/src/features/auth/AuthPage.tsx": "9c70212613497cbf8d85b566be9e5b3a1297a3f76365091c6273b3120e314090",
+    "frontend/src/features/challenges/ChallengePage.tsx": "24364a877c96711399230a9b96957386a39c6832e25767c99c216f86b6524511",
+    "frontend/src/features/challenges/ExplorePage.tsx": "c123f8660e99902770cc79171783d14075c89a4e566340e1f7701f81b8a83f7f",
     "frontend/src/features/community/FeedPage.tsx": "705614aaef1179e95b8192c5f61e4e377c9522f90af0efebbeacaba55453dd5d",
     "frontend/src/features/dashboard/DashboardAnnouncements.tsx": "c7ae62cbd9be28aa92a47f889acbe302c5c869591261bbca5e0f50460e3fe275",
-    "frontend/src/features/dashboard/DashboardOperations.tsx": "7462f0cdc4066bd52c6a60b70fa07588c82dbd9e230e6d8a164dfcfafc23f6be",
-    "frontend/src/features/dashboard/DashboardPage.tsx": "6f17c764a9fd6a7bc808a8d08d81e5886d47094fbc42084120cef2269a9e8092",
-    "frontend/src/features/dashboard/DashboardProgress.tsx": "4ac599e62649d3de0b494babe54767e03b40a36741ea1d970bb4b144dd17c8c0",
-    "frontend/src/features/legal/LegalPage.tsx": "a2f5aa832e3f674f38cd1a028579ff05bf52fa0f95c43aac6d2af894f12c24c2",
+    "frontend/src/features/dashboard/DashboardOperations.tsx": "1dc29b45824f5f8b2163ef6cc9dfacefeaf05b1097c109a2e69d44fa394f5e5c",
+    "frontend/src/features/dashboard/DashboardPage.tsx": "be2c7638fcd56da4648ceaf43e311334658bbea0ce064b7f1de71a97a80c0d64",
+    "frontend/src/features/dashboard/DashboardProgress.tsx": "adca93eefa90dee056cd91a07faf86056c36e675d18e8c1a99292f02606bcff0",
+    "frontend/src/features/legal/LegalPage.tsx": "a80cc485260cb600316664747643193699cfc14517e85a4d5a2c91516022fbea",
     "frontend/src/features/legal/documents.json": "1027da04f86e7f9d2df60aa973ed2be9f38940692597760f1bd4b3220f47ed4c",
-    "frontend/src/features/welcome/LandingPage.tsx": "ac12ce1f3d19c73dad5cdd9bc10c5672ee9eecbbf53b4ce6dd4e777d966b2cd6",
+    "frontend/src/features/monitoring/HostActivityPage.tsx": "80da3b9f60c61f4f9a9ac1b6e5a1b5909554866ddd2e25df0b62d773afb901a0",
+    "frontend/src/features/monitoring/InspectionRows.tsx": "e0110b263509237a3090185a775e743126f78f431da35ddae1286c3acdac3185",
+    "frontend/src/features/monitoring/MonitoringPage.tsx": "644f66540c335b6a2f541914e05f91ce97130523f49c3f47ae987af400f5d794",
+    "frontend/src/features/welcome/LandingPage.tsx": "b47f54a2e079d5ff0a1b5d48aa7463c4af1227cec9fca5611df1fb976f5c04d4",
     "frontend/src/lib/api.ts": "a7fac8c940612aa02a8185987eed68905e3073418c4499e24c2a39a6c0c7b759",
     "frontend/src/lib/artwork.ts": "7200f5271ab82c21286485542cf46f83277ed59a4f985c586531bc464ea63817",
     "frontend/src/lib/data.ts": "c167dd74787128189beff7dcede6c4b3aaa6d0aa83e799c8bc3d0d339b350b94",
     "frontend/src/lib/i18n.tsx": "24882e3fa0cfb3045fae2aa2f402d39ae1becee9443d093904c2248163143c1b",
     "frontend/src/lib/localizedValues.ts": "6eed517b191153af5dacb24c409955ea729773e84e8b171265d373bd2245359e",
-    "frontend/src/lib/messages/de.ts": "9cf12e576de4d9599966e2d4fa806520f8e64ab6a1794c03bf70c510c02f674a",
-    "frontend/src/lib/messages/en.ts": "b1f4180fa38363ac9fa8aa92d13fc00ca01e3482edbdb1d30e79d9aa6756626e",
+    "frontend/src/lib/messages/de.ts": "26ed9c5d3fe601610001ab83d4fe6a4e3834a20e1999768d3882dc06e7213e21",
+    "frontend/src/lib/messages/en.ts": "d7cf5fe1b41a7d56c66e4e4fade69984852cb971d9e31017a45f575aa40ba7c9",
     "frontend/src/lib/monitoring.ts": "a3036718835f27b3c9a8af23f45a10bfad5518c92835769073dedd8d77ac0f61",
     "frontend/src/lib/router.tsx": "82c0b4af1d3e65245ab5ae7784355544b9f349ad025465100298522553ec34a5",
     "frontend/src/lib/sorting.ts": "78db003d77bb7eb6941ba95c451a0fa3858113d2d4f327fc218b0d269345ce4b",
-    "frontend/src/lib/state.tsx": "f243f9e541f5cba6455227aef93f27f34e12768dc921ef1097af6e78f8a282fc",
-    "frontend/src/lib/tableView.ts": "1796d6d0d9d35949360331606dadad3d1d2b52bb196cbd0aaab55fc6ee8816cf",
+    "frontend/src/lib/state.tsx": "1f89a5b5db0d2023446c39d80ea7fd0796f2c2c02db828fb844de9466a076e46",
+    "frontend/src/lib/tableView.ts": "ac38bb30792c95ccc2e9a13a75af8b81b5216124e4b9d6f120c3dfafb13a07f7",
     "frontend/src/lib/topology.ts": "a5bec2278a496c123e27c228d66475d35c35aac72c88f8ffb9333f3c800c232d",
     "frontend/src/lib/translation.ts": "1ec6f321988b1f9a72a37a7745e0105c15bce92f3fcde4b7ea88aa2996c2cd23",
     "frontend/src/lib/useTableSort.ts": "acdd0e01fd9cd365e695a25acf21f84764bb46adc7eb37fe7570154e5ee005a9",
-    "frontend/src/lib/useTableView.tsx": "8342434ba970c22ab3879d38d135572e7cb9954cbbb65c8f6834e79505aa40d0",
-    "frontend/src/main.tsx": "c78167df7ec6a6de4ee3af8bb8ae3b0595e037d2e9bb76f0e893d0fea52ee239",
-    "frontend/src/styles.css": "b38b8c1aa9bf375f610725f5258bf38b5fe9e0d578ac76ed95daedddbe6076ba",
-    "frontend/src/tokens.css": "2ed5896227e82786006b479b65981a0b5502583eb9eba0314056a70a81ac6f4d",
+    "frontend/src/lib/useTableView.tsx": "881d4bf6b900c6591584c1a3dd9fe56941d20871b331fecceefe4f94af7c98d2",
+    "frontend/src/lib/utils.ts": "a8950be0d3981383f2897a00a5a58913ae927d96e51557d915a76e81fbef4f30",
+    "frontend/src/main.tsx": "bfa14d8a67c188c60d6862af436453564489d6fce689308a7f47b84a995a5658",
+    "frontend/src/styles.css": "8e78dad27971481fd457db623385ec854bdd45bee9ea44a02a83b53febfd3ba3",
+    "frontend/src/tokens.css": "e6f4902b8663b04dc9882563f478e66814c8a483e77bf109a1637b34bde640cb",
     "frontend/public/assets/avatars/avatar1.png": "717f6f904ed6a511681bd8f7f011699197d911b3119da3886c4baec251c8df2a",
     "frontend/public/assets/avatars/avatar2.png": "97c6ce9676506ada7ad86e1eab731c881798fa2732d526563246c37eb02c0b25",
     "frontend/public/assets/avatars/avatar3.png": "edfa24ca1a4790c12bad2d0a2acaa72cd075ffdb4bae87b743861152936983d1",
@@ -101,11 +125,11 @@
     "frontend/public/assets/ui/react-aria-license.txt": "7dfe6526888bac51759c99f9a51262ba2711a8c12a067f2181609dd9a4066b84",
     "frontend/public/assets/ui/shadcn-ui-license.txt": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f",
     "frontend/index.html": "8ab10020ce2673bb682d5de7e75ba55b46bb8ae197d025720c0ae33a9ced77b7",
-    "frontend/package.json": "056cd0a1d10e7788f0d61fa103c64383dabf16390a634f5c012dbe9aa72aab04",
-    "frontend/package-lock.json": "9ec72dab4767392c71ee0aac93091190ac22a757eaff204117e35ecf3bfd3cf3",
-    "tests/browser/support.py": "ed4633fbb157b52904e9c4b3237b1e2ad4313dc876c0fa415b778aeca181c966",
-    "tests/browser/showcase_data.py": "1e779d13ff86b03daa1e626e9a311e75f75284ca94f0bf6539391dcceec396f4",
-    "tools/testing/screenshots.py": "c859a6663b4b14bfe23cf5d576add2133784aaf63914a4770506d7a22b25e4df"
+    "frontend/package.json": "dcccd1e6764bf29720b47d9afd6dd6bdf4766ad186e11b01a2c524dff22ba684",
+    "frontend/package-lock.json": "d8e4baa1b3b135b02794880eb2c2348b31be98151ecd325df2cc81ea3fa9812f",
+    "tests/browser/support.py": "bfe93746b77c503da3a473bddc2df3e6b4312e9d54e8fe2069f3d98a35c5e400",
+    "tests/browser/showcase_data.py": "0cb941c398d3f9fc5c0b5b61f4534c4b16460a7c8bee27bccad3e79d7f61f9eb",
+    "tools/testing/screenshots.py": "4dd798e37cc1199ec28fb7002c47af3eef13c57102dab58b1af5e3a67ac2ab24"
   },
   "captures": [
     {
@@ -119,7 +143,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "46a6059595500c72253663760799f93020f83f81ca2e25b04d74ec4b8752e27d"
+      "sha256": "05d2703ee7f78f4f5f9ebcb0d20a3aa2f30ea9b13d6d780562f9b2c36c9121a5"
     },
     {
       "file": "dashboard_light.png",
@@ -131,8 +155,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "f4df8a9d7a30afab3b30c97ec8f4ac4ca2a87564eac77829ce6c92109b16bc75"
+      "document_height": 1349,
+      "sha256": "d06eaab1beedb99a0b075ab34765e86e3a1519889aa6fe07627a4473e9bfb453"
     },
     {
       "file": "student_dashboard_light.png",
@@ -144,8 +168,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "c8bbcfb2162302153d1d2932856ed78341d54e8653a5208605461f6110db92e8"
+      "document_height": 1345,
+      "sha256": "fabecf3b02baaf0d54c3ce47ebf7d1c2eabc28e7d35d9b015a42b42acc923bcb"
     },
     {
       "file": "explore_light.png",
@@ -158,7 +182,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "7f466963526c4dfe00e1ed1a86120d25784f65a0e8436aa7b38a0131b9b77a37"
+      "sha256": "7bf0d1d40bb1dd181c8775a6b56be926fd8a20e4a0e4127c7acf2355f7aa2c7d"
     },
     {
       "file": "deploy_challenge_light.png",
@@ -170,8 +194,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1316,
-      "sha256": "946094f489f7b7eb023feacbcf9811613cb6906bb79acaa51a701e0ab151228f"
+      "document_height": 1159,
+      "sha256": "82e04c5745882a297cc5b601037fad2b99d654fc872a253badb1e2935c84deff"
     },
     {
       "file": "profile_light.png",
@@ -183,8 +207,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 2243,
-      "sha256": "8602c5c629f72a958c9bd55d78d956393d8a2524ad6539b0d1f580502376c960"
+      "document_height": 1892,
+      "sha256": "a89f6c0ae75da3fd528cd09f3a2bf8000453bf5ad46ec6c74b0b4f73e39a76b3"
     },
     {
       "file": "public_profile_light.png",
@@ -196,8 +220,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1044,
-      "sha256": "ed60d48ffd60927408956ffca309343751b3a8588a7126646f830d418dcc0b83"
+      "document_height": 1000,
+      "sha256": "fe8c3070f08e76be15db2818b5c9c8c39552538189d85b34e8dcca64ada2f60f"
     },
     {
       "file": "activity_light.png",
@@ -210,7 +234,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "8315fa608be1ba5b040525ea538d941b43922a093c0445ad86e65efbf59825cf"
+      "sha256": "f7de159e33c06cf685ec1206b82fa91d89d788216b9fc1575f5dbb440395e6f2"
     },
     {
       "file": "achievements_light.png",
@@ -222,8 +246,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1215,
-      "sha256": "01662ff30136ee5683be152e546d20c53ece7e7f914fdb74ef791624c4fa42d7"
+      "document_height": 1109,
+      "sha256": "572eb5e80001e7e11ed9f75e3a40fe406674ed890b8c7f80c561025fdf60421f"
     },
     {
       "file": "announcements_light.png",
@@ -236,7 +260,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "97cffc7773351611899a549f0a770af1ddf671099f1fa623a247cf7812a30f58"
+      "sha256": "1b8b99014f0de379f0e9db1880a1593afd5e9b68110a2cab5d7e17200f1159e7"
     },
     {
       "file": "manage_challenges_light.png",
@@ -248,8 +272,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1029,
-      "sha256": "462db7ae04f21e405d9f788c871a8de09604c9a9c87a5a60dc3b93673153f91c"
+      "document_height": 1000,
+      "sha256": "16ddf76530492995bdf93fc2da7a9efa5bef60bb07d824e0832e7b2d56237f40"
     },
     {
       "file": "create_challenge_light.png",
@@ -261,8 +285,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 4157,
-      "sha256": "ee209398cee482c965a5060f78dd2fa5ffa8a5a9153d838b60df27d203e9e2d9"
+      "document_height": 3528,
+      "sha256": "c7908c1dc42ccb229730aa0f203bb24bb0dcaadea0db75a46c4eabf26045ec0a"
     },
     {
       "file": "artifacts_light.png",
@@ -274,8 +298,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1048,
-      "sha256": "06d031343dc2e661cdd84ef0be642582caff53fbdce0a181f290e10beb6e2818"
+      "document_height": 1000,
+      "sha256": "3a63eaf586f30a584501c32c9736ec89d37072fa303d01421e9be6b3d5d8db42"
     },
     {
       "file": "manage_announcements_light.png",
@@ -288,7 +312,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "6c2780d208dd3205048d9271a2866756d7672096cc6597858dca4df3377705a6"
+      "sha256": "eae9e7d59cde1d6e338662a13413dffb9604a44608e10151839461b62b037af0"
     },
     {
       "file": "operations_light.png",
@@ -300,12 +324,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1653,
-      "sha256": "4fbfa281768e46c9e708905b227848aaf590d4cb612fd481996918fa3cee8b04"
+      "document_height": 1585,
+      "sha256": "a085e33e092e749c87e68cd8c1ad3b9ebb960c91cdf60529a19ab18dbe234741"
     },
     {
       "file": "platform_health_light.png",
-      "route": "/operations?tab=health",
+      "route": "/monitoring",
       "role": "admin",
       "theme": "light",
       "viewport": {
@@ -313,8 +337,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1704,
-      "sha256": "738e6f7552a6203ec16eb12b8d67528ab8d2270aa1834576063ef4f1555542ed"
+      "document_height": 1590,
+      "sha256": "713519749b8740b63b6ef7de4ef760adb889b744cc0320f484ad768f32795ea4"
     },
     {
       "file": "operation_history_light.png",
@@ -326,8 +350,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1503,
-      "sha256": "5ed82c25d4e14afa6a16c6020398aa07e2bdc39bc449e7d46aa5b38441723434"
+      "document_height": 1399,
+      "sha256": "bfd90f42a05ee5fe4e9687b781314f21dfac3bb17565aa77d020e1dc35722d5d"
     },
     {
       "file": "capacity_light.png",
@@ -339,8 +363,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1477,
-      "sha256": "a520a1ad32a4875af10255bdf4a24be3225379e489062839b2e406527d83b3c0"
+      "document_height": 1367,
+      "sha256": "c319ce91e666a3e5f145c95bf367e5660559f0a4cc82ed6e8b547348a8f84fac"
     },
     {
       "file": "data_governance_light.png",
@@ -352,8 +376,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1086,
-      "sha256": "750aeacee84b3ed33948630fedb48b3cc137b19d0183dd23eceb730683c634fc"
+      "document_height": 1075,
+      "sha256": "e9debbed20bb7bc927bb3c03dc42279e5a18d48539b47b0b8727a170d773cb84"
     },
     {
       "file": "administrator_audit_light.png",
@@ -366,7 +390,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "b70709bff18d71acf4b01d8384aacacd913e8c1265952b52d92766563c20334a"
+      "sha256": "20a250eee1d9b7a5ce518f402decb9177b2d6d878971e8e3212d757c4935680b"
     },
     {
       "file": "maintenance_light.png",
@@ -378,8 +402,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1054,
-      "sha256": "a7d8382be5a70b98ebc1d1fd3a33606d0c59fe8cb3d0c777d4aa7644cd3e1c95"
+      "document_height": 1000,
+      "sha256": "7a10b90fc7125ad7e67b6c62232e0384784d8a8d9d2c6e96cce715e8bb608d28"
     },
     {
       "file": "grading_light.png",
@@ -391,8 +415,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1289,
-      "sha256": "42c6f41f0d1f4d06085ca1f1e54fd4c609feaac91240a921dad34e357afd22e8"
+      "document_height": 1127,
+      "sha256": "0bcd9f1bed3831eb1b79ba82658f92214d650d5fc8717ae3465c6236e71ad97c"
     },
     {
       "file": "german_dashboard_light.png",
@@ -404,8 +428,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "a90627e7666a0a50a0f793cdd0c05eafe52b1ab15639aeddac2e3c0a6841dcd3"
+      "document_height": 1349,
+      "sha256": "1d4946490f84bc9e12c9a9f81c26bdac826071403855ec28c3d453548829b16d"
     },
     {
       "file": "german_grading_light.png",
@@ -417,38 +441,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1312,
-      "sha256": "ff2087570acda13f8055b3ca6b3079c09bdf9817e57bbfee6102c401f999b5c0"
+      "document_height": 1147,
+      "sha256": "2c495100eb2cfa8fc18c8dc230912bd6f95e12f45d39d20a7b4dda6dfff741ef"
     },
     {
       "file": "edit_challenge_light.png",
-      "route": "/manage-ctf?edit=4",
-      "role": "admin",
-      "theme": "light",
-      "viewport": {
-        "width": 1440,
-        "height": 3756
-      },
-      "full_page": true,
-      "document_height": 3756,
-      "sha256": "7e77614bb030a8dbd3e4584e7772cdbdb7bfd9fbae0cc412314b691c544c9fd5"
-    },
-    {
-      "file": "exercise_history_light.png",
-      "route": "/manage-ctf?exercise=4",
-      "role": "admin",
-      "theme": "light",
-      "viewport": {
-        "width": 1440,
-        "height": 1534
-      },
-      "full_page": true,
-      "document_height": 1534,
-      "sha256": "e593bb72489067a85d25321a93846ffb64b709c92eeb3444cf872ef664f956c0"
-    },
-    {
-      "file": "monitoring_activity_light.png",
-      "route": "/operations?tab=health",
+      "route": "/manage-ctf/4?view=edit",
       "role": "admin",
       "theme": "light",
       "viewport": {
@@ -456,12 +454,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 2125,
-      "sha256": "9998b2f9078f2807770caa0212ae5b39f0813eb839e1b0c36d48073a236bf8d9"
+      "document_height": 3269,
+      "sha256": "6e3ba21d6fb49c94d74405e6f9a9eb90aef990c5e95a0ea3f06dfb0e9a6d7d80"
     },
     {
-      "file": "users_light.png",
-      "route": "/manage-users",
+      "file": "challenge_leaderboard_light.png",
+      "route": "/manage-ctf/4?view=leaderboard",
       "role": "admin",
       "theme": "light",
       "viewport": {
@@ -470,7 +468,137 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "17179f49afafea428214c0822560d0529a483f90efb2f9e34e06f074169d7beb"
+      "sha256": "8983e151e42e22890c42eb1089a94484cf5bb68ff3014e662729e7180bf3c5d8"
+    },
+    {
+      "file": "exercise_revision_light.png",
+      "route": "/manage-ctf/4?view=history&revision=1",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1323,
+      "sha256": "5781e2a3053e19b2356f65baa7e581b0af4ae95c4d7df6258626c3d07c5d9285"
+    },
+    {
+      "file": "exercise_history_light.png",
+      "route": "/manage-ctf/4?view=history",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "290cd46b93e03252698999e2b4777aa14eb5f4edef674fd139d4b59b6afe37dd"
+    },
+    {
+      "file": "monitoring_activity_light.png",
+      "route": "/monitoring/host-activity",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1341,
+      "sha256": "943584903f6176c925b36dd89b624a62b50e636ff039d728f8c60cf2fcf5c44a"
+    },
+    {
+      "file": "monitoring_packets_light.png",
+      "route": "/manage-instances/101/monitoring?view=packets",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1260,
+      "sha256": "cdd1b521d32dc5c366abd7eb2b8c72ecb95f7217b770986d414b708d9eda300b"
+    },
+    {
+      "file": "monitoring_recorded_hosts_light.png",
+      "route": "/research-attempts/91/monitoring?view=host-events",
+      "role": "research_viewer",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "b61fc6121f6ea066ebd1f375b5c9284b32db39ae4e5730da1f7861ff3c2eef43"
+    },
+    {
+      "file": "users_light.png",
+      "route": "/settings/access",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1061,
+      "sha256": "d88d99786c930e5d8b1c0552dac4fb089a8c673954b94da222a7a0c0bece7cac"
+    },
+    {
+      "file": "settings_light.png",
+      "route": "/settings",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "7369e7061997872e1641daa0b4fbf74dff102a466aa7ec6b5b99eb43fe3d0859"
+    },
+    {
+      "file": "settings_platform_light.png",
+      "route": "/settings/platform",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "e50dad4d9605e3f10514297a55ab066e079462647608446cbddaf281668ec4d7"
+    },
+    {
+      "file": "settings_pools_light.png",
+      "route": "/settings/pools",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "e882490d9041f946a12781d3f537f6affe3accccad536734e2086747cee38404"
+    },
+    {
+      "file": "settings_pool_policy_light.png",
+      "route": "/settings/pools?exercise=4",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "f29f383a4eba9861b0108219821f49d406abbc2d4037f4836997a4017558e638"
     },
     {
       "file": "instances_light.png",
@@ -483,7 +611,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "37bd3d52e43354eaa00c90b7f66ad2810749ba70f9204cc3a2b970890d7235fb"
+      "sha256": "74c0b93c5bba85daa1fd1b21a153cf5ab49c6890b6957bbf2d1367c3a9465a64"
     },
     {
       "file": "research_attempts_light.png",
@@ -495,12 +623,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1375,
-      "sha256": "e331442c17867e49400da10018c609b3367588f293bf71a875a33ab15c70dd89"
+      "document_height": 1000,
+      "sha256": "ad1399dc8f8735634ccf24e999f0176929e64b688047ffa4fc05ac81d6cb133c"
     },
     {
       "file": "research_recording_light.png",
-      "route": "/research-attempts",
+      "route": "/research-attempts/91",
       "role": "admin",
       "theme": "light",
       "viewport": {
@@ -508,12 +636,51 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1375,
-      "sha256": "bf5bfc85e65b830abdb4ca3027dd1e4fcc86d4631791bc15c1e61c5360eb5d0a"
+      "document_height": 1000,
+      "sha256": "56a665abee309d3accbdbcd24a95efe818eb02beb311b26ac973548c175540d2"
+    },
+    {
+      "file": "research_settings_light.png",
+      "route": "/settings/research",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "b9f444a7d22496178be1fba020b87f2c3475ef69c17305ba0dc03133c62352fb"
+    },
+    {
+      "file": "research_retention_light.png",
+      "route": "/settings/research?view=retention",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "7bfb67335b27e931519237b9a374ca3e6d17b57346066d00e692add9413ddec3"
+    },
+    {
+      "file": "research_access_light.png",
+      "route": "/settings/access?view=research",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "44c79534a0171da2960ef385437dfb710ddfd77e6a7f9c1b098f8f4d73c7cb20"
     },
     {
       "file": "instance_details_light.png",
-      "route": "/manage-instances",
+      "route": "/manage-instances/101",
       "role": "admin",
       "theme": "light",
       "viewport": {
@@ -521,8 +688,47 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 3287,
-      "sha256": "cd3da23f8acc1edec0c03d3e718da0537513752453f5530b2b68519c9bfde815"
+      "document_height": 1087,
+      "sha256": "d8d9b667b874ba329b5368db7e2dd4bfe977d8007af2f563136004c485c307ed"
+    },
+    {
+      "file": "instance_topology_light.png",
+      "route": "/manage-instances/101?view=topology",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1990,
+      "sha256": "976ec4c90d855deeedda238fca23733e9739b42f842f0de9f41a7458b99f6052"
+    },
+    {
+      "file": "instance_operations_light.png",
+      "route": "/manage-instances/101?view=operations",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "78381d0fb08389d2aacf5f843f31997b11c1337e047e0377258d49e029bda700"
+    },
+    {
+      "file": "monitoring_live_hosts_light.png",
+      "route": "/manage-instances/101/monitoring/host-activity",
+      "role": "admin",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1341,
+      "sha256": "b85119d1ebd7e7ca7c95dafff9f85f2c70e08083fcdba2e88172ed501629cee0"
     },
     {
       "file": "login_light.png",
@@ -535,7 +741,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "39eebe632607825571bb7ed7fffb3be5220a76112587ab97fb1292441650f0e2"
+      "sha256": "8172e19b4ce0edfe19a6387a39604ad20eb1d182add683706e201b21c4ef3fdb"
     },
     {
       "file": "signup_light.png",
@@ -547,8 +753,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1019,
-      "sha256": "aa463a1bdd9e500444c81a5a0359156cb6207af2420aa0229a421fdbf8cdbd13"
+      "document_height": 1000,
+      "sha256": "019d61f187e29c121f90702eb6938cb375fabf2e262ded0dbfaa3344494bc61d"
     },
     {
       "file": "reset_password_light.png",
@@ -561,7 +767,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "102919586e4111b3e2e728a20701e31a169050179890839717853f4d4603fdb1"
+      "sha256": "a1736655a82ea2a918159eb5edf69a09f9d6d37292c5cb58987145b910df9028"
     },
     {
       "file": "impressum_light.png",
@@ -573,8 +779,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1475,
-      "sha256": "e4306c0fc10052701d7f842e96733a62942eca26c6384e88b344bd1ba259be44"
+      "document_height": 1451,
+      "sha256": "5f7ad3e5bf31a1906f72203879d6072276afc6cf33e83f4177c07bd5a58d8436"
     },
     {
       "file": "privacy_light.png",
@@ -587,7 +793,7 @@
       },
       "full_page": true,
       "document_height": 3313,
-      "sha256": "1d2c84a7922d067b464f9fddf26f567d208990b3d6611e763beadbccdfec8ed1"
+      "sha256": "e63f54893c613a59a93a748e0d96cae008b89ece313318d53b7f1cd748943e9f"
     },
     {
       "file": "terms_light.png",
@@ -599,8 +805,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 2863,
-      "sha256": "80d40807e6708b0bcbf590b054646ae466ea1be3565fc6190b514cc6b87a51b9"
+      "document_height": 2827,
+      "sha256": "6f740ced84a04dc5dba25d9656e543373985e0f45453f48393ea79e3fe6b7183"
     },
     {
       "file": "not_found_light.png",
@@ -613,7 +819,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "8a064cbc7a3d6507d30fa00244e710f14936c530ac9d5e759e8aace736451fdb"
+      "sha256": "ff044fd92b91d0714e49a16e0496609fc2c2cd4a27dcfe0a2d144cd1eb99871e"
     },
     {
       "file": "mobile_light.png",
@@ -625,8 +831,8 @@
         "height": 844
       },
       "full_page": true,
-      "document_height": 1803,
-      "sha256": "3e04c291cfe28632abcab5844d48bc9352618ce45660eb7c7ba547b2d6d9bf0b"
+      "document_height": 1786,
+      "sha256": "d060ed0116689fd29fa53b14ae88125e39d377440fe104c84db7d98dd97678cb"
     },
     {
       "file": "collapsed_navigation_light.png",
@@ -638,8 +844,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "c8d19b6494220779e5e4ff7ddefdeb59b2a57d847a0df34980cc9cad296b73a3"
+      "document_height": 1349,
+      "sha256": "9d8bb56ed23f4f4a1a2570333406b6613ea07323bc695e4dd232c10ae4407acc"
     },
     {
       "file": "landing_dark.png",
@@ -652,7 +858,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "a2d0cfc004ef57be5e6ac9e8af33d016b13c7aac331a10dd393f58cbbeb08004"
+      "sha256": "e16085d30905c4a940247d88348e2d6150d1cfd723ff9deb5e29abbcc5480cfb"
     },
     {
       "file": "dashboard_dark.png",
@@ -664,8 +870,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "e0c1cbc77e5ce36843008ccd08f1cb3aa3056bd4336e39c8b2cbf4b5aff13a32"
+      "document_height": 1349,
+      "sha256": "05adc552005ab2fd55aa0adfa09e883281db67f1f5d6471475b8596e59a13fa3"
     },
     {
       "file": "student_dashboard_dark.png",
@@ -677,8 +883,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "55b2b38cd2d03a136a0e4e9c258d9cfa47ea2d69838e90586ddbc3efe4c930ea"
+      "document_height": 1345,
+      "sha256": "4a8f41112470043f2429fdce8ba130419d7f25af10de26c4ed3d26142611b873"
     },
     {
       "file": "explore_dark.png",
@@ -691,7 +897,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "8233d4c2ea5219c7a6df4a3bec374bd7c49c2d225db3fc559f67df6d053f95d0"
+      "sha256": "84580463343ed7bbaa47d2ec1f3b9ef9a36ee862c5a38ea4e7925e14dd840139"
     },
     {
       "file": "deploy_challenge_dark.png",
@@ -703,8 +909,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1316,
-      "sha256": "4470c075f0c0e04d976b98e45ca5ff65a2492a35fd86ca3fa9fd569f150e35e5"
+      "document_height": 1159,
+      "sha256": "3ca5350c887717ab791f4ba9bbc4ee6d02abf429ed5bb183f998a9ed6c70efd2"
     },
     {
       "file": "profile_dark.png",
@@ -716,8 +922,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 2243,
-      "sha256": "155fb8c700e482cf5aebe5a5094788e555acc3c076fa5b3249b672569cc030df"
+      "document_height": 1892,
+      "sha256": "55278e0027bdbcb13ac48b4696bd01421e3e3e1bdae6909929c2db0bdcf24c40"
     },
     {
       "file": "public_profile_dark.png",
@@ -729,8 +935,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1044,
-      "sha256": "66e4e0cd3d1b7030b58a2d4de9615c53bb30a5733c27ef78f99ac9b8a8d665b3"
+      "document_height": 1000,
+      "sha256": "56d8bf3e50150449d31029be0111f80b2d2fb31310f903bd27001bcf1a400286"
     },
     {
       "file": "activity_dark.png",
@@ -743,7 +949,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "49e74b5503b576348b017e80907d6f6a199fe6eb4eb6aa30ee03885d5479c391"
+      "sha256": "4c395d4ddc4a9e5ca56727dc0457d3fab54294d09acdb421f993f7120c820d49"
     },
     {
       "file": "achievements_dark.png",
@@ -755,8 +961,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1215,
-      "sha256": "b8971747a477b1f42ea8e6e23a612b3af8ab83b93b7b4dcb499ffa6cb819c332"
+      "document_height": 1109,
+      "sha256": "ee0740b5a7a61aee6eaf9ea24a208a2890c951ef205b1cd88e2f3c8921903078"
     },
     {
       "file": "announcements_dark.png",
@@ -769,7 +975,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "8593d6f5fb2ed0ad2160482161fdf85ad06fb4b687793d69cc7cb4b8b4200fed"
+      "sha256": "cf3f30f1fb93b775e349f7444ada4254b580f838d80b010dca2e91b245861a22"
     },
     {
       "file": "manage_challenges_dark.png",
@@ -781,8 +987,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1029,
-      "sha256": "15d98e699ed13f9fe5730ae6a089cd8c24417d73d9cfb5b5437d3864c6eb934e"
+      "document_height": 1000,
+      "sha256": "f6bd6afd303a63c02bb9868ac55b9b65f141e94716b3315b3d2f8861b50c9840"
     },
     {
       "file": "create_challenge_dark.png",
@@ -794,8 +1000,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 4157,
-      "sha256": "667187cf6b7da7001d9a3da1a64be7242bf355c3a17c547a42e34a518f8f1fcc"
+      "document_height": 3528,
+      "sha256": "70711a9ad6a957af4724be260ed039290664f49193513433ff41aca903804d62"
     },
     {
       "file": "artifacts_dark.png",
@@ -807,8 +1013,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1048,
-      "sha256": "cf6fc3bd50ca5b78b7337aa024347773db0a29282aa7d93cc22a76e078603a19"
+      "document_height": 1000,
+      "sha256": "ff935a2b93cf9a8423144aa8fd37c67a5ffbdf214a532f47b16c8d12f79ee717"
     },
     {
       "file": "manage_announcements_dark.png",
@@ -821,7 +1027,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "1bab82a233d409b626da7ef72e8e74e69f9b78055d4444a81a8e1407915b6638"
+      "sha256": "f8060a9dac5288a231003c4d22d95266b0e8956208224f99a79fded317df8051"
     },
     {
       "file": "operations_dark.png",
@@ -833,12 +1039,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1653,
-      "sha256": "ac9529ac58500258b2fc5021e2f12c10b6a2921f9989c63b956c22b3ff3fc7f5"
+      "document_height": 1585,
+      "sha256": "d5d2a604386ae4c946014847c2fc5a79037c42baf58fb0ac584b818c01c54e50"
     },
     {
       "file": "platform_health_dark.png",
-      "route": "/operations?tab=health",
+      "route": "/monitoring",
       "role": "admin",
       "theme": "dark",
       "viewport": {
@@ -846,8 +1052,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1704,
-      "sha256": "87fc86cda30810f00f71961824b3994c8537d6279f38092f776f248462144980"
+      "document_height": 1590,
+      "sha256": "559e94a7cb66fd2faca6df86fcca8acc2a303b051aa0179610f30627feeac689"
     },
     {
       "file": "operation_history_dark.png",
@@ -859,8 +1065,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1503,
-      "sha256": "0e4fdf47f0809c4a50f3d22c7db438b86dea513d44d401359fd46bf66a85dda0"
+      "document_height": 1399,
+      "sha256": "921a7ad2bffd27f2bd11f9ed64ca589fbe3ebdcbdec9d713b33497ceff0ce1e8"
     },
     {
       "file": "capacity_dark.png",
@@ -872,8 +1078,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1477,
-      "sha256": "cb1b728a09b0cb26d462f622c93edb32913b8995f473d35ed3ed6c93f7f1398a"
+      "document_height": 1367,
+      "sha256": "cd4e888513f128934e804ec84f8f0a2f71bfd4acb7c3559578a634908d13cd91"
     },
     {
       "file": "data_governance_dark.png",
@@ -885,8 +1091,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1086,
-      "sha256": "2c3f57420a1dbbd1961c7e08327e2db24ef6cc319e38be06ad4c12cc24e3c09f"
+      "document_height": 1075,
+      "sha256": "b4290cab9dbd7b8ff59fe551361bf857eb63a141e336d031c056dd0e52d49ad5"
     },
     {
       "file": "administrator_audit_dark.png",
@@ -899,7 +1105,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "7b1ff5f8fef266481611b1f5281990ac4305a877987e38672fa27c9546a3e254"
+      "sha256": "eccba1cac91029424f6d4a5ab7b36635102ef28bd7da8d43216651c85863117c"
     },
     {
       "file": "maintenance_dark.png",
@@ -911,8 +1117,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1054,
-      "sha256": "59ff953d825ad9be2ab8717d3e3b6fdf0518f8134e473536b657159fbd13431f"
+      "document_height": 1000,
+      "sha256": "f0c23fb124124ed4bcf519b7948afaefeb00746345015da359df7d77db95bbd3"
     },
     {
       "file": "grading_dark.png",
@@ -924,8 +1130,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1289,
-      "sha256": "576bd4413f9eca270507a78bd28247d892fa97cbef0b5ca23b14b7848e3387c2"
+      "document_height": 1127,
+      "sha256": "7b79e2f9e53458e7103632df1b0ca35b4130b4e4970ee93b17d5bd9a65f694cb"
     },
     {
       "file": "german_dashboard_dark.png",
@@ -937,8 +1143,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "f379ef0f66b7aac71a19461643e7f03cf34c48e2f4a9e7d5172392b93314974b"
+      "document_height": 1349,
+      "sha256": "4139401c2b1865ad8d08c965a0355c8c10bd7ecba086b78010b6db4d20ba8eae"
     },
     {
       "file": "german_grading_dark.png",
@@ -950,38 +1156,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1312,
-      "sha256": "651c973f728de9d58317d7f73bf28345b88459d6538abd1a613041e9063aa476"
+      "document_height": 1147,
+      "sha256": "6bf6421c335091ac38f071fc1904338c6b20c8f1284fcd18d9a107c0d9f1e6e2"
     },
     {
       "file": "edit_challenge_dark.png",
-      "route": "/manage-ctf?edit=4",
-      "role": "admin",
-      "theme": "dark",
-      "viewport": {
-        "width": 1440,
-        "height": 3756
-      },
-      "full_page": true,
-      "document_height": 3756,
-      "sha256": "4c48134d2db1ef895c5e15db5a595ecd8356c7d2e5495ff33b03fbbbd3784579"
-    },
-    {
-      "file": "exercise_history_dark.png",
-      "route": "/manage-ctf?exercise=4",
-      "role": "admin",
-      "theme": "dark",
-      "viewport": {
-        "width": 1440,
-        "height": 1534
-      },
-      "full_page": true,
-      "document_height": 1534,
-      "sha256": "63bbf5fa516b9ea86a8d0ea3a14a33acf247fbd67bdd7dfe86671567844974fa"
-    },
-    {
-      "file": "monitoring_activity_dark.png",
-      "route": "/operations?tab=health",
+      "route": "/manage-ctf/4?view=edit",
       "role": "admin",
       "theme": "dark",
       "viewport": {
@@ -989,12 +1169,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 2125,
-      "sha256": "ae4a484f693afd1d6bb25e73803163b2832f3374646114e6e0057be5c8551a9a"
+      "document_height": 3269,
+      "sha256": "88e1107140667c370bce6bef1353b2ffb1137ce01f22bf7795c1ce27348e7f8f"
     },
     {
-      "file": "users_dark.png",
-      "route": "/manage-users",
+      "file": "challenge_leaderboard_dark.png",
+      "route": "/manage-ctf/4?view=leaderboard",
       "role": "admin",
       "theme": "dark",
       "viewport": {
@@ -1003,7 +1183,137 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "9b79067d15376ee8e7db3b1384d688da5e3e9dfa354da616cb0e24c16059e233"
+      "sha256": "9004f46f643311977d421e03b77764185ba452efa7f5db2042cf9986a8d9410f"
+    },
+    {
+      "file": "exercise_revision_dark.png",
+      "route": "/manage-ctf/4?view=history&revision=1",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1323,
+      "sha256": "4e405e2caabdde83ce01a6440a0748f0cf0fbf765f136108ec374218d3334901"
+    },
+    {
+      "file": "exercise_history_dark.png",
+      "route": "/manage-ctf/4?view=history",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "358a05de4a1053b8698a673c6513acb58b2add65b81157b29680737e643e0d02"
+    },
+    {
+      "file": "monitoring_activity_dark.png",
+      "route": "/monitoring/host-activity",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1341,
+      "sha256": "a484b6c75b6581792a4c7972a7b8978ce9e1584092951c4e807380e3b3d2023c"
+    },
+    {
+      "file": "monitoring_packets_dark.png",
+      "route": "/manage-instances/101/monitoring?view=packets",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1260,
+      "sha256": "f7a998f97bb585a575b2a2d91f2e614978c2ac11f6f5d7ad158ec7ce2b6b6653"
+    },
+    {
+      "file": "monitoring_recorded_hosts_dark.png",
+      "route": "/research-attempts/91/monitoring?view=host-events",
+      "role": "research_viewer",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "f63f7e2b8a9d7994d647d6bf4cdc9acafd27d46e4799039a7eb0f329d4359b9a"
+    },
+    {
+      "file": "users_dark.png",
+      "route": "/settings/access",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1061,
+      "sha256": "fc8b1e3e020784eb0d2046f55f8d9dfb8a1e3de3a19ee12a27adf42159f991e5"
+    },
+    {
+      "file": "settings_dark.png",
+      "route": "/settings",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "4fe472e036a2713254ffc0669026cee1e3c6fa277bbceafef340c982b3de8d0f"
+    },
+    {
+      "file": "settings_platform_dark.png",
+      "route": "/settings/platform",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "6c9e08fa6d95f869adec7f4184fc9c2f73fa23bfbdf20e9f5beeb0e0bca4eb2f"
+    },
+    {
+      "file": "settings_pools_dark.png",
+      "route": "/settings/pools",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "f8e351443c6b3b53b09de4f52afbef2eb53ca5ab65165c09b0b4f23d05083f55"
+    },
+    {
+      "file": "settings_pool_policy_dark.png",
+      "route": "/settings/pools?exercise=4",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "a7e2219523b1497dd35299bc3aa30c0837e0a1f1999e8b9951ca3c3e00d84c8d"
     },
     {
       "file": "instances_dark.png",
@@ -1016,7 +1326,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "9c487b027cef6d061d841bbbe9b781aa465f894e4475c8fcf96bf4538dd1fa23"
+      "sha256": "8734611490820e3dd35dab0b63fba401164dfe047b7b8d3af09d2a2018d479f6"
     },
     {
       "file": "research_attempts_dark.png",
@@ -1028,12 +1338,12 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1375,
-      "sha256": "e728e16b8731c5de0d2de708262d3fcacaf3d5d7f87519a4de35e1c42276099a"
+      "document_height": 1000,
+      "sha256": "b8f4756741061c9b41f827298f33dafbf6c3522395946fb00f49cdada030e630"
     },
     {
       "file": "research_recording_dark.png",
-      "route": "/research-attempts",
+      "route": "/research-attempts/91",
       "role": "admin",
       "theme": "dark",
       "viewport": {
@@ -1041,12 +1351,51 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1375,
-      "sha256": "3f10cc556fa3191c8b8652a4c78df0beff075acb3664fa7374b686a4ced14800"
+      "document_height": 1000,
+      "sha256": "dbb02bcde31a0ccd50c6d9f883a24d0d530ee14864129295cf118d3a9f8fcc55"
+    },
+    {
+      "file": "research_settings_dark.png",
+      "route": "/settings/research",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "c05fb344c7064b1e4764540cd6605cb5abe4138ea3a876dee6eebb80178c4a07"
+    },
+    {
+      "file": "research_retention_dark.png",
+      "route": "/settings/research?view=retention",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "6ece63d55abb62ba4981ab4235c1ace63064edb0dcaa548df7d115bd78b1abe9"
+    },
+    {
+      "file": "research_access_dark.png",
+      "route": "/settings/access?view=research",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "3779f5901fa0a06914600dc184c199742eeb97aab5c0a90b2cba882f7786e742"
     },
     {
       "file": "instance_details_dark.png",
-      "route": "/manage-instances",
+      "route": "/manage-instances/101",
       "role": "admin",
       "theme": "dark",
       "viewport": {
@@ -1054,8 +1403,47 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 3287,
-      "sha256": "245692fc53fe2cd052696120ee54a1215c91de5f5121e857564dabf3c4712f34"
+      "document_height": 1087,
+      "sha256": "cc003d6fb0f50508f35a513e20e35e7b27f6b2f054774b1744290fa2ed4d41ac"
+    },
+    {
+      "file": "instance_topology_dark.png",
+      "route": "/manage-instances/101?view=topology",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1990,
+      "sha256": "ad2ddca51b1c2ab4321f3c55ccb169c3264b0f3f13f4eb39b0ce235a0ce08a19"
+    },
+    {
+      "file": "instance_operations_dark.png",
+      "route": "/manage-instances/101?view=operations",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1000,
+      "sha256": "4c92286d9d151e01301b92fe251d8ba327e86a94f560f0af807a5b0b2c51edfa"
+    },
+    {
+      "file": "monitoring_live_hosts_dark.png",
+      "route": "/manage-instances/101/monitoring/host-activity",
+      "role": "admin",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "full_page": true,
+      "document_height": 1341,
+      "sha256": "7076664269044fb6265219281b9bc017811bab15aef9f7c518eb95ad051bab39"
     },
     {
       "file": "login_dark.png",
@@ -1068,7 +1456,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "f26a056ed37257b418bbdd321f8d78c8bf130cf75aecfeaf253734462d07c5cb"
+      "sha256": "265834d9b53bdfd8c04ec4e528216f336cf232173e2430481504903bbdfe484d"
     },
     {
       "file": "signup_dark.png",
@@ -1080,8 +1468,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1019,
-      "sha256": "53c154ebe059d3d116c2c524a8f27be6f681c35c0b4c229373806c18996bff52"
+      "document_height": 1000,
+      "sha256": "5617d3c7638a9080c8cef6391e1b7ffad9dc2e1ea8cf29efd87b1fa3f5fe1dc0"
     },
     {
       "file": "reset_password_dark.png",
@@ -1094,7 +1482,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "b254b41552971dc2b1714e3ba377caaca852f12ebc30b7f668e847250407e705"
+      "sha256": "c236facc9f19a3b574bf2f32c46b04645b45961ecf16eb15fec45df0fd85e67a"
     },
     {
       "file": "impressum_dark.png",
@@ -1106,8 +1494,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1475,
-      "sha256": "a85c700b470b4548e205a1249aa0879cb08d0e053684299db482890e982fcf5d"
+      "document_height": 1451,
+      "sha256": "63611db53f7e428d8c7e573bf112af855ffd0f79b6142d741370e080c3fcb0fb"
     },
     {
       "file": "privacy_dark.png",
@@ -1120,7 +1508,7 @@
       },
       "full_page": true,
       "document_height": 3313,
-      "sha256": "f4c02dbb9352a83b75d04c722aafa4d47a55e72461cf6edf4931eb3b9f30f393"
+      "sha256": "5578a1ed3c35a893dbab08ca641fb3c95353b1b6b6f124c236829b94fc5e8bb9"
     },
     {
       "file": "terms_dark.png",
@@ -1132,8 +1520,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 2863,
-      "sha256": "d3a736e6ab465d9f547b60b25e79ee3c27f007d553595ca3c6eda954bfe4fe11"
+      "document_height": 2827,
+      "sha256": "482c2177be51383cd9579a4faf596b9907126ee1c20a9b065207220f5f77d0e8"
     },
     {
       "file": "not_found_dark.png",
@@ -1146,7 +1534,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "059f38bd5acbc374de3e566537994eeff41751ad6ec1220283b08c3ce4920c31"
+      "sha256": "3817c99a3a7b302eb5b18351946848c5edca462c11af70ef66bccf3d394318d0"
     },
     {
       "file": "mobile_dark.png",
@@ -1158,8 +1546,8 @@
         "height": 844
       },
       "full_page": true,
-      "document_height": 1803,
-      "sha256": "2a568100ab1a4a09bb0128d710921298559c629d0b54953cf15546c6fb058e2e"
+      "document_height": 1786,
+      "sha256": "080b137019b80b491d2fb4bf8ae74ad44444a3a83fb82c0ae4fece54eba04ce7"
     },
     {
       "file": "collapsed_navigation_dark.png",
@@ -1171,8 +1559,8 @@
         "height": 1000
       },
       "full_page": true,
-      "document_height": 1389,
-      "sha256": "fa2cee1decf829ea05990e70b1e83cbbe87b61ad8835ecb0585b5cfe96d8f77d"
+      "document_height": 1349,
+      "sha256": "f6c056491ea00cb9672523900ec01a3f8a8832b113ebe809609836b36c571d10"
     }
   ]
 }

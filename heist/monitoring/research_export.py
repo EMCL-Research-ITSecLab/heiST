@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import signal
+from shutil import which
 import subprocess
 import sys
 import tarfile
@@ -29,7 +30,7 @@ def _tar_json(output, name, data):
     output.addfile(member, io.BytesIO(raw))
 
 
-def _add_chunk(output, directory, chunk, kind, size):
+def _open_chunk(directory, chunk, kind, size):
     if not re.fullmatch('[a-f0-9]{64}', chunk) or kind not in KINDS or not 1 <= size <= MAX_CHUNK:
         raise ValueError('Invalid verified chunk')
     source = directory / chunk
@@ -42,8 +43,14 @@ def _add_chunk(output, directory, chunk, kind, size):
         raise ValueError('Recording index disagrees with storage')
     artifact = source / f'payload.{KINDS[kind]}.zst'
     stored = json.loads((source / 'storage.json').read_text())
-    if (artifact.stat().st_size != stored['bytes'] or stored['bytes'] > size + 512 * 1024
-            or sha256(artifact) != stored['sha256']):
+    if artifact.stat().st_size != stored['bytes'] or stored['bytes'] > size + 512 * 1024:
+        raise ValueError('Stored recording size differs')
+    return artifact, manifest, stored
+
+
+def _add_chunk(output, directory, chunk, kind, size):
+    artifact, manifest, stored = _open_chunk(directory, chunk, kind, size)
+    if sha256(artifact) != stored['sha256']:
         raise ValueError('Stored recording checksum differs')
     manifest.pop('participants')
     _tar_json(output, f'{chunk}/manifest.json', manifest)
@@ -62,15 +69,11 @@ def _add_chunk(output, directory, chunk, kind, size):
 
 
 def export(connection, directory, request, output):
-    if set(request) != {'actor_id', 'attempt_id'}:
+    probe = request.get('probe') is True
+    if set(request) != ({'actor_id', 'attempt_id', 'probe'} if probe else {'actor_id', 'attempt_id'}):
         raise ValueError('Invalid export request')
     actor = _positive_id(request['actor_id'])
     attempt = _positive_id(request['attempt_id'])
-    with connection, connection.cursor() as cursor:
-        cursor.execute('SELECT chunk_id,kind,raw_bytes FROM api.research_begin_export(%s,%s)', (actor, attempt))
-        chunks = cursor.fetchall()
-    if not chunks:
-        raise PermissionError('Export unavailable')
 
     def check_authority():
         with connection, connection.cursor() as cursor:
@@ -79,11 +82,26 @@ def export(connection, directory, request, output):
                 raise PermissionError('Export authorization changed')
 
     source = directory / 'attempts' / str(attempt)
-    check_authority()
-    output.write(b'OK\n')
-    output.flush()
-    with _transport_process(['zstd', '-q', '-19', '-T1', '-c'], stdin=subprocess.PIPE, stdout=output) as encoder:
+    if probe:
+        check_authority()
+    else:
+        with connection, connection.cursor() as cursor:
+            cursor.execute('SELECT chunk_id,kind,raw_bytes FROM api.research_begin_export(%s,%s)', (actor, attempt))
+            chunks = cursor.fetchall()
+        if not chunks:
+            raise PermissionError('Export unavailable')
+        check_authority()
+        _open_chunk(source, *chunks[0])
+    if probe:
+        if not which('zstd'):
+            raise OSError('Export compressor unavailable')
+        output.write(b'OK\n')
+        output.flush()
+        return
+    with _transport_process(['zstd', '-q', '-19', '-T1', '--check', '-c'], stdin=subprocess.PIPE, stdout=output) as encoder:
         try:
+            output.write(b'OK\n')
+            output.flush()
             with tarfile.open(fileobj=encoder.stdin, mode='w|') as archive:
                 _tar_json(archive, 'attempt.json', {'schema': 1, 'attempt_id': str(attempt),
                                                    'chunks': len(chunks)})

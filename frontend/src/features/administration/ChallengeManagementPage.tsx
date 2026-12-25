@@ -1,4 +1,5 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { TableFilterInput, TableFilterSelect } from '../../components/TableFilters';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import {
@@ -6,20 +7,17 @@ import {
   Card,
   Confirm,
   Empty,
-  Field,
   Notice,
   PageTitle,
   Pager,
   ResourceState,
-  Select,
   Stat,
 } from '../../components/ui.tsx';
 import { request } from '../../lib/api.ts';
 import { categories, number, payload, row, rows, text, truth, type Row } from '../../lib/data.ts';
 import { Link, useRouter } from '../../lib/router.tsx';
 import { useAction, useResource } from '../../lib/state.tsx';
-import { PoolEditor } from './PoolEditor.tsx';
-import { ExerciseHistoryPanel } from './ExerciseHistoryPanel.tsx';
+import { ExerciseHistoryPanel, RevisionDetails } from './ExerciseHistoryPanel.tsx';
 import {
   Grid,
   GridBody,
@@ -27,16 +25,12 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { Overlay } from '../../components/Overlay.tsx';
+import { WorkspaceBreadcrumbs, WorkspaceSections } from '../../components/WorkspaceNavigation';
 import { CreateChallenge } from './ChallengeEditorPage.tsx';
 export function ManageChallenges() {
   const { t } = useI18n();
-  const router = useRouter(),
-    query = new URLSearchParams(router.location.split('?')[1]),
-    selected = number(query.get('exercise')),
-    editing = number(query.get('edit'));
   const resource = useResource('/api/admin/challenges', 30000),
     data = payload(resource.data),
     stats = row(data.stats),
@@ -44,9 +38,7 @@ export function ManageChallenges() {
   const [search, setSearch] = useState(''),
     [state, setState] = useState('all'),
     [deleting, setDeleting] = useState<Row | null>(null),
-    [force, setForce] = useState(false),
-    [leader, setLeader] = useState<Row | null>(null);
-  const [poolId, setPoolId] = useState(0);
+    [force, setForce] = useState(false);
   const [category, setCategory] = useState('all'),
     [page, setPage] = useState(1);
   const filtered = rows(data.challenges).filter(
@@ -94,7 +86,7 @@ export function ManageChallenges() {
         title={t('authoring.manageChallenges')}
         description={t('authoring.management.description')}
         action={
-          <Link className="button" href="/create-ctf">
+          <Link className={buttonVariants()} href="/create-ctf">
             {t('authoring.createChallenge')}
           </Link>
         }
@@ -121,7 +113,7 @@ export function ManageChallenges() {
         </div>
         <Card>
           <div className="filter-bar">
-            <Field
+            <TableFilterInput
               label={t('authoring.findAChallenge')}
               placeholder={t('authoring.searchByName')}
               value={search}
@@ -130,7 +122,7 @@ export function ManageChallenges() {
                 setPage(1);
               }}
             />
-            <Select
+            <TableFilterSelect
               label={t('common.labels.availability')}
               value={state}
               options={['all', 'active', 'inactive', 'retired']}
@@ -139,7 +131,7 @@ export function ManageChallenges() {
                 setPage(1);
               }}
             />
-            <Select
+            <TableFilterSelect
               label={t('common.labels.category')}
               value={category}
               options={['all', ...categories]}
@@ -214,8 +206,8 @@ export function ManageChallenges() {
                           </Button>
                         ) : (
                           <Link
-                            className="button secondary small"
-                            href={`/manage-ctf?edit=${number(c.id)}`}
+                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                            href={`/manage-ctf/${text(c.id)}?view=edit`}
                           >
                             {t('common.actions.edit')}
                           </Link>
@@ -224,23 +216,30 @@ export function ManageChallenges() {
                           variant="outline"
                           size="sm"
                           className="secondary small"
-                          onClick={() => setPoolId(number(c.id))}
+                          nativeButton={false}
+                          render={
+                            <Link role="link" href={`/settings/pools?exercise=${number(c.id)}`} />
+                          }
                         >
                           {t('authoring.configurePool')}
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="secondary small"
-                          onClick={() => setLeader(c)}
+                          nativeButton={false}
+                          render={
+                            <Link role="link" href={`/manage-ctf/${text(c.id)}?view=leaderboard`} />
+                          }
                         >
                           {t('authoring.leaderboard')}
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="secondary small"
-                          onClick={() => router.navigate('/manage-ctf?exercise=' + number(c.id))}
+                          nativeButton={false}
+                          render={
+                            <Link role="link" href={`/manage-ctf/${text(c.id)}?view=history`} />
+                          }
                         >
                           {t('authoring.history')}
                         </Button>
@@ -299,35 +298,6 @@ export function ManageChallenges() {
           <Pager page={currentPage} totalPages={totalPages} onPage={setPage} />
         </Card>
       </ResourceState>
-      {poolId > 0 && (
-        <PoolEditor identifier={poolId} onClose={() => setPoolId(0)} onSaved={resource.reload} />
-      )}
-      {selected > 0 && (
-        <Overlay
-          drawer
-          title={t('authoring.history')}
-          onClose={() => router.navigate('/manage-ctf')}
-        >
-          <ExerciseHistoryPanel
-            key={selected}
-            identifier={selected}
-            name={text(
-              rows(data.challenges).find((item) => number(item.id) === selected)?.name,
-              'Exercise #' + selected,
-            )}
-          />
-        </Overlay>
-      )}
-      {editing > 0 && (
-        <Overlay title={t('authoring.edit.title')} onClose={() => router.navigate('/manage-ctf')}>
-          <CreateChallenge />
-        </Overlay>
-      )}
-      {leader && (
-        <Overlay drawer title={t('authoring.leaderboard')} onClose={() => setLeader(null)}>
-          <Leaderboard challenge={leader} />
-        </Overlay>
-      )}
       {deleting && (
         <Confirm
           title={
@@ -358,9 +328,68 @@ export function ManageChallenges() {
     </>
   );
 }
-function Leaderboard({ challenge }: { challenge: Row }) {
+export function ChallengeAdministrationPage({ identifier }: { identifier: string }) {
   const { t } = useI18n();
-  const resource = useResource(`/api/admin/challenges/${number(challenge.id)}/leaderboard`),
+  const { location } = useRouter();
+  const query = new URLSearchParams(location.split('?')[1]);
+  const section = query.get('view');
+  const view = section === 'edit' || section === 'history' ? section : 'leaderboard';
+  const base = '/manage-ctf/' + identifier;
+  const revision = view === 'history' ? number(query.get('revision')) : 0;
+  const resource = useResource('/api/admin/challenges');
+  const challenge = rows(payload(resource.data).challenges).find(
+    (item) => text(item.id) === identifier,
+  );
+  const title =
+    view === 'edit'
+      ? t('authoring.edit.title')
+      : view === 'history'
+        ? t('authoring.history')
+        : t('authoring.leaderboard');
+  const current = revision > 0 ? t('authoring.history.revisionTitle', { id: revision }) : title;
+  const parents = [{ href: '/manage-ctf', label: t('authoring.manageChallenges') }];
+  if (revision > 0) parents.push({ href: base + '?view=history', label: title });
+  const links = [
+    { href: base + '?view=leaderboard', label: t('authoring.leaderboard') },
+    { href: base + '?view=history', label: t('authoring.history') },
+  ];
+  if (!truth(challenge?.marked_for_deletion) || view === 'edit') {
+    links.push({ href: base + '?view=edit', label: t('common.actions.edit') });
+  }
+  const breadcrumbs = <WorkspaceBreadcrumbs parents={parents} current={current} />;
+  const navigation = <WorkspaceSections links={links} current={base + '?view=' + view} />;
+  if (view === 'edit') {
+    return (
+      <>
+        {breadcrumbs}
+        <CreateChallenge identifier={number(identifier)} navigation={navigation} />
+      </>
+    );
+  }
+  return (
+    <>
+      {breadcrumbs}
+      <PageTitle title={current} eyebrow="" description={text(challenge?.name)} />
+      {navigation}
+      {view === 'history' ? (
+        revision > 0 ? (
+          <RevisionDetails identifier={number(identifier)} revision={revision} />
+        ) : (
+          <ExerciseHistoryPanel
+            identifier={number(identifier)}
+            name={text(challenge?.name, '#' + identifier)}
+          />
+        )
+      ) : (
+        <Leaderboard identifier={identifier} />
+      )}
+    </>
+  );
+}
+
+function Leaderboard({ identifier }: { identifier: string }) {
+  const { t } = useI18n();
+  const resource = useResource(`/api/admin/challenges/${identifier}/leaderboard`),
     data = payload(resource.data);
   const table = useTableView(rows(data.leaderboard), [
     { key: 'rank', label: t('authoring.rank'), value: (item) => number(item.rank) },
@@ -372,7 +401,7 @@ function Leaderboard({ challenge }: { challenge: Row }) {
     },
   ]);
   return (
-    <Card title={t('authoring.leaderboard.title', { name: text(challenge.name) })}>
+    <Card>
       <ResourceState {...resource}>
         {table.controls}
         <Grid aria-label={t('authoring.leaderboard')} sort={table.sort} sortBy={table.sortBy}>

@@ -1,3 +1,4 @@
+import { Card } from '../../components/ui';
 import { createElement, type ReactNode } from 'react';
 import documents from './documents.json';
 type Node = string | { tag: string; attrs: { id?: string; href?: string }; children: Node[] };
@@ -10,8 +11,8 @@ function render(node: Node, key: number): ReactNode {
 }
 export function LegalPage({ kind }: { kind: 'impressum' | 'privacy-policy' | 'terms-of-service' }) {
   return (
-    <article className="legal-page card" lang="de">
-      {(documents[kind] as Node[]).map(render)}
+    <article className="legal-page" lang="de">
+      <Card>{(documents[kind] as Node[]).map(render)}</Card>
     </article>
   );
 }

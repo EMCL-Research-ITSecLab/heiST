@@ -1,0 +1,20 @@
+%YAML 1.1
+---
+default-log-dir: /scratch
+stats:
+  enabled: no
+outputs:
+  - eve-log:
+      enabled: yes
+      filename: eve.json
+      types:
+        - alert:
+            payload: no
+            packet: no
+            metadata: yes
+            rules: yes
+logging:
+  default-log-level: warning
+  outputs:
+    - console:
+        enabled: yes

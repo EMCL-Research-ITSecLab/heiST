@@ -1,4 +1,4 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
@@ -14,7 +14,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 export function AdministratorAuditPanel() {
   const { t } = useI18n();

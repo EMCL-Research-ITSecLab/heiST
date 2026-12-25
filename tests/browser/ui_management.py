@@ -7,8 +7,72 @@ from tests.browser.showcase_data import responses
 
 
 class ManagementBrowserTests(BrowserFixture):
+    def test_research_collection_switches_confirm_each_stream_independently(self):
+        self.settled('/settings/research')
+        packets = self.page.get_by_role('switch', name='Network packets')
+        host_events = self.page.get_by_role('switch', name='Host events')
+        packets.wait_for()
+        self.assertTrue(packets.is_checked())
+        self.assertTrue(host_events.is_checked())
+        packets.click()
+        self.page.get_by_text('Paused', exact=True).wait_for()
+        self.assertTrue(host_events.is_checked())
+        self.assertEqual(self.mutations[-1][0], 'admin/research/collection')
+        self.assertEqual(json.loads(self.mutations[-1][1]),
+                         {'kind':'packets','enabled':False,'revision':0})
+        self.settled('/settings/research')
+        self.assertFalse(packets.is_checked())
+        self.role = 'research_viewer'
+        self.settled('/settings/research')
+        self.page.get_by_role('heading', name='Administrator access required').wait_for()
+
+    def test_monitoring_is_a_separate_admin_menu_destination(self):
+        self.settled('/operations')
+        link = self.page.locator('#workspace-navigation').get_by_role('link', name='Monitoring', exact=True)
+        link.click()
+        self.page.wait_for_url('**/monitoring')
+        self.page.get_by_role('heading', name='Monitoring', level=1).wait_for()
+        self.page.get_by_role('region', name='Platform monitoring').wait_for()
+        self.assertEqual(link.get_attribute('aria-current'), 'page')
+
+    def test_stock_pagination_shows_numbered_pages_and_ellipsis(self):
+        challenges = self.responses['admin/challenges']['data']['challenges']
+        challenges.extend({**challenges[0], 'id': i, 'name': f'Lab {i:03d}'} for i in range(20, 156))
+        self.settled('/manage-ctf')
+        pager = self.page.get_by_role('navigation', name='Pagination')
+        self.assertEqual(pager.locator('[data-slot=pagination-ellipsis]').count(), 1)
+        self.assertTrue(pager.get_by_role('button', name='Previous').is_disabled())
+        pager.get_by_role('button', name='Page 7', exact=True).click()
+        self.assertEqual(pager.get_by_role('button', name='Page 7').get_attribute('aria-current'), 'page')
+        self.assertTrue(pager.get_by_role('button', name='Next').is_disabled())
+        pager.get_by_role('button', name='Previous').click()
+        self.assertEqual(pager.get_by_role('button', name='Page 6').get_attribute('aria-current'), 'page')
+
+    def test_table_controls_keep_their_positions_when_switching_themes(self):
+        self.settled('/manage-ctf')
+        pager = self.page.get_by_role('navigation', name='Pagination')
+        previous = pager.get_by_role('button', name='Previous')
+        following = pager.get_by_role('button', name='Next')
+        search = self.page.get_by_label('Find a challenge')
+        grid = self.page.get_by_role('grid', name='Challenges', exact=True)
+        light = self.page.locator('html').get_attribute('data-theme') == 'light'
+        original = [item.bounding_box() for item in (search, grid, previous, following)]
+        self.assertLess(original[0]['y'], original[1]['y'])
+        self.assertLess(original[2]['x'], original[3]['x'])
+        self.assertGreater(original[2]['y'], original[1]['y'])
+        self.assertEqual(pager.get_attribute('data-slot'), 'pagination')
+        self.assertEqual(pager.get_by_role('button', name='Page 1').get_attribute('aria-current'), 'page')
+        nav = pager.bounding_box()
+        self.assertAlmostEqual(
+            (original[2]['x'] + original[3]['x'] + original[3]['width']) / 2,
+            nav['x'] + nav['width'] / 2, delta=2,
+        )
+        self.page.get_by_role('button', name='Use dark theme' if light else 'Use light theme').click()
+        self.page.locator('html[data-theme=' + ('dark' if light else 'light') + ']').wait_for()
+        self.assertEqual(original, [item.bounding_box() for item in (search, grid, previous, following)])
+
     def test_research_policy_previews_and_recording_deletion_stays_pending(self):
-        self.settled('/research-attempts')
+        self.settled('/settings/research?view=retention')
         self.page.get_by_text('Keep recordings indefinitely.', exact=True).wait_for()
         self.page.get_by_label('Retention in days (leave blank to keep indefinitely)').fill('30')
         self.page.get_by_role('button', name='Preview change', exact=True).click()
@@ -19,6 +83,7 @@ class ManagementBrowserTests(BrowserFixture):
         self.page.get_by_text('Keep recordings for 30 days after an attempt ends.', exact=True).wait_for()
         self.assertEqual(json.loads(self.mutations[-1][1]), {'days':30,'fingerprint':'b'*64})
 
+        self.page.locator('#workspace-navigation').get_by_role('link', name='Research attempts').click()
         self.page.get_by_role('button', name='Delete recording', exact=True).click()
         dialog = self.page.get_by_role('dialog', name='Delete recording')
         dialog.get_by_role('button', name='Queue deletion', exact=True).click()
@@ -39,7 +104,7 @@ class ManagementBrowserTests(BrowserFixture):
             "() => performance.getEntriesByType('resource').some(entry => entry.name.includes('q=glass'))")
 
         self.role = 'admin'
-        self.settled('/research-attempts')
+        self.settled('/settings/access?view=research')
         self.page.get_by_label('User ID', exact=True).fill('2')
         self.page.get_by_label('Exercise ID', exact=True).fill('4')
         self.page.get_by_label('Permission', exact=True).select_option('training_operator')
@@ -51,24 +116,84 @@ class ManagementBrowserTests(BrowserFixture):
                                             'permission':'training_operator','enabled':True})
         self.assertEqual(headers['x-csrf-token'], 'a'*64)
 
-    def test_research_inspection_opens_over_attempts_and_reports_coverage(self):
+    def test_research_inspection_opens_a_dedicated_page_and_reports_coverage(self):
         self.role = 'research_viewer'
         self.settled('/research-attempts')
         row = self.page.get_by_role('row').filter(has_text='#91')
-        opener = row.get_by_role('button', name='Inspect recording')
+        opener = row.get_by_role('link', name='Inspect recording')
         opener.click()
-        dialog = self.page.get_by_role('dialog', name='Recording for attempt #91')
-        table = dialog.get_by_role('table', name='Capture stream')
+        self.page.wait_for_url('**/research-attempts/91')
+        self.page.get_by_role('heading', name='Recording for attempt #91').wait_for()
+        self.assertEqual(self.page.get_by_role('table', name='Research attempts').count(), 0)
+        table = self.page.get_by_role('table', name='Capture stream')
         table.get_by_role('row').filter(has_text='Host events').get_by_text('2 / 3').wait_for()
         table.get_by_role('row').filter(has_text='Network packets').get_by_text('37', exact=True).wait_for()
-        self.assertEqual(dialog.get_by_role('link', name='Download private dataset (.tar.zst)').count(), 0)
-        dialog.get_by_role('button', name='Close', exact=True).click()
-        opener.focus()
+        self.assertEqual(self.page.get_by_role('button', name='Download private dataset (.tar.zst)').count(), 0)
+        self.page.get_by_role('navigation', name='Breadcrumb').get_by_role('link', name='Research attempts').click()
         self.responses['research/attempts/91/recording']['data']['may_export'] = True
         opener.click()
-        link = dialog.get_by_role('link', name='Download private dataset (.tar.zst)')
-        link.wait_for()
-        self.assertEqual(link.get_attribute('href'), '/api/research/attempts/91/export')
+        button = self.page.get_by_role('button', name='Download private dataset (.tar.zst)')
+        button.wait_for()
+        path = '**/api/research/attempts/91/export'
+        self.page.route(path, lambda route: route.fulfill(status=503))
+        button.click()
+        self.page.get_by_role('alert').get_by_text('Private export storage is unavailable.', exact=False).wait_for()
+        self.page.unroute(path)
+
+        import subprocess
+        archive = subprocess.check_output(['zstd', '-q', '-c'], input=b'fixture dataset')
+
+        def export(route):
+            if route.request.method == 'HEAD':
+                return route.fulfill(status=204)
+            return route.fulfill(headers={'Content-Type': 'application/zstd',
+                 'Content-Disposition': 'attachment; filename="heist-attempt-91.tar.zst"'}, body=archive)
+
+        self.page.route(path, export)
+        with self.page.expect_download() as downloaded:
+            button.click()
+        self.assertEqual(downloaded.value.suggested_filename, 'heist-attempt-91.tar.zst')
+        self.assertEqual(downloaded.value.path().read_bytes(), archive)
+
+    def test_native_monitoring_follows_verified_packets_and_inspects_headers(self):
+        self.page.clock.install()
+        self.settled('/manage-instances/101/monitoring?view=packets')
+        packets = self.page.get_by_role('grid', name='Packets', exact=True)
+        first = packets.get_by_role('button', name='Inspect record 1', exact=True)
+        first.wait_for()
+        self.page.get_by_role('button', name='Timeline', exact=True).click()
+        self.page.get_by_role('heading', name='Activity over time on this page').wait_for()
+        first.click()
+        details = self.page.get_by_role('region', name='Inspect record 1')
+        details.get_by_text('eth:ip:udp:dns', exact=True).wait_for()
+        details.get_by_role('button', name='Close', exact=True).click()
+        self.page.get_by_label('Protocol', exact=True).select_option('dns')
+        self.page.get_by_role('button', name='Filter', exact=True).click()
+        first.wait_for()
+        self.assertEqual(packets.get_by_role('button', name='Inspect record 3', exact=True).count(), 0)
+        self.page.get_by_role('button', name='Follow latest', exact=True).click()
+        endpoint = 'admin/instances/101/inspection'
+        key = 'f'*64
+        self.responses[endpoint+'?kind=packets']['data']['chunks'][0]['chunk_id'] = key
+        self.responses[endpoint+'/'+key+'?offset=0'] = {'success':True,'data':{
+            'kind':'packets','next_offset':None,'rows':[
+                {'number':7,'at':'2026-11-01T10:04:45Z','protocol':'TCP','bytes':64}]}}
+        self.page.clock.fast_forward(11000)
+        packets.get_by_role('button', name='Inspect record 7', exact=True).wait_for()
+        self.page.get_by_role('link', name='Live host activity', exact=True).click()
+        self.page.get_by_role('grid', name='Recent command and process events').wait_for()
+
+    def test_recorded_host_commands_are_viewable_without_operational_permissions(self):
+        self.role = 'research_viewer'
+        self.settled('/research-attempts/91/monitoring?view=packets')
+        self.page.get_by_role('link', name='Recorded host events', exact=True).click()
+        table = self.page.get_by_role('grid', name='Host events', exact=True)
+        table.get_by_role('button', name='Inspect record 1', exact=True).click()
+        dialog = self.page.get_by_role('region', name='Inspect record 1')
+        dialog.get_by_text('hostname', exact=True).wait_for()
+        self.assertFalse(any(endpoint.startswith('admin/') for _, endpoint, _ in self.requests))
+        self.settled('/manage-instances/101/monitoring?view=packets')
+        self.page.get_by_role('heading', name='Administrator access required', exact=True).wait_for()
 
     def setUp(self):
         super().setUp()
@@ -110,6 +235,17 @@ class ManagementBrowserTests(BrowserFixture):
                     warning.wait_for()
                     self.assertEqual(main.get_by_text('No failed checks in the current monitoring receipt.', exact=True).count(), 0)
 
+    def test_research_delivery_uses_shadcn_table_and_identifies_sources(self):
+        self.settled('/operations?tab=data')
+        table = self.page.get_by_role('table', name='Research data delivery')
+        self.assertEqual(table.get_attribute('data-slot'), 'table')
+        self.assertEqual(table.get_by_role('columnheader').count(), 3)
+        hosts = table.get_by_role('row').filter(has_text='Host events')
+        self.assertEqual(hosts.get_by_role('rowheader').inner_text(), 'Host events')
+        self.assertEqual(hosts.get_by_role('cell').all_text_contents(), ['2', '5'])
+        packets = table.get_by_role('row').filter(has_text='Network packets')
+        self.assertEqual(packets.get_by_role('cell').all_text_contents(), ['3', '4'])
+
     def test_monitoring_warning_is_visible_and_can_be_filtered(self):
         self.responses['admin/operations'] = {'success': True, 'data': {
             'database': 'ready', 'archive': {'status': 'success'},
@@ -120,9 +256,12 @@ class ManagementBrowserTests(BrowserFixture):
             ]}}}
         self.settled('/operations')
         self.page.get_by_text('Local thin pool is 94.7% full', exact=False).wait_for()
-        self.page.get_by_role('link', name='Health', exact=True).click()
+        self.page.locator('#workspace-navigation').get_by_role('link', name='Monitoring', exact=True).click()
         checks = self.page.get_by_role('grid', name='Platform monitoring checks')
         checks.get_by_text('PostgreSQL connection', exact=True).wait_for()
+        self.assertEqual(checks.get_attribute('data-slot'), 'table')
+        self.assertEqual(checks.locator('thead').get_attribute('data-slot'), 'table-header')
+        self.assertEqual(checks.get_by_role('gridcell').first.get_attribute('data-slot'), 'table-cell')
         toggle = self.page.get_by_role('switch', name='Show only checks that need attention')
         self.assertFalse(toggle.is_checked())
         toggle.press('Space')
@@ -161,7 +300,7 @@ class ManagementBrowserTests(BrowserFixture):
 
     def test_reconciliation_requires_checks_and_exact_operation_id(self):
         self.settled('/operations?tab=jobs&scope=user&resource=2')
-        self.page.locator('summary').filter(has_text='admin_rebuild').click()
+        self.page.locator('[data-slot=collapsible-trigger]').filter(has_text='admin_rebuild').click()
         self.page.get_by_role('button',name='Record reconciliation',exact=True).click()
         dialog=self.page.get_by_role('dialog')
         confirm=dialog.get_by_role('button',name='Mark reconciled',exact=True)
@@ -179,30 +318,61 @@ class ManagementBrowserTests(BrowserFixture):
         operation=self.responses['admin/jobs/user/2']['data']['operations'][1]
         operation['state']='QUEUED'
         self.settled('/operations?tab=jobs&scope=user&resource=2')
-        self.page.locator('summary').filter(has_text='admin_rebuild').click()
+        self.page.locator('[data-slot=collapsible-trigger]').filter(has_text='admin_rebuild').click()
         self.page.get_by_role('button',name='Cancel queued operation',exact=True).click()
         self.page.get_by_role('dialog').get_by_role('button',name='Cancel operation',exact=True).click()
         self.assertEqual(self.mutations[-1][0],'admin/jobs/'+'b'*32+'/cancel')
         operation['state']='RUNNING'
         self.settled('/operations?tab=jobs&scope=user&resource=2')
-        self.page.locator('summary').filter(has_text='admin_rebuild').click()
+        self.page.locator('[data-slot=collapsible-trigger]').filter(has_text='admin_rebuild').click()
         self.assertEqual(self.page.get_by_role('button',name='Cancel queued operation',exact=True).count(),0)
 
     def test_pool_policy_uses_revision_and_bounds_manual_target(self):
         self.settled('/operations?tab=capacity')
-        self.page.get_by_role('button',name='Configure pool',exact=True).click()
-        dialog=self.page.get_by_role('dialog')
-        copies=dialog.get_by_label('Ready copies',exact=True)
+        self.page.get_by_role('link', name='Pool policies', exact=True).click()
+        self.page.get_by_role('grid', name='Pool policies').get_by_role('link', name='The Glass Directory').click()
+        self.page.wait_for_url('**/settings/pools?exercise=4')
+        self.assertEqual(self.page.get_by_role('dialog').count(), 0)
+        copies = self.page.get_by_label('Ready copies', exact=True)
         self.assertTrue(copies.is_disabled())
-        dialog.get_by_label('Use a manual pool target',exact=True).check()
+        self.page.get_by_role('checkbox', name='Use a manual pool target', exact=True).check()
+        save = self.page.get_by_role('button', name='Save pool policy', exact=True)
         copies.fill('11')
-        self.assertTrue(dialog.get_by_role('button',name='Save pool policy',exact=True).is_disabled())
-        copies.fill('2');dialog.get_by_role('button',name='Save pool policy',exact=True).click()
-        dialog.wait_for(state='detached')
-        self.assertEqual(self.mutations[-1][0],'admin/pools/4')
-        self.assertEqual(json.loads(self.mutations[-1][1]),{'size':2,'enabled':True,'expected_revision':0})
+        self.assertTrue(save.is_disabled())
+        copies.fill('')
+        self.assertTrue(save.is_disabled())
+        copies.fill('2')
+        save.click()
+        self.page.get_by_text('Pool policy saved.', exact=True).wait_for()
+        self.assertEqual(self.mutations[-1][0], 'admin/pools/4')
+        self.assertEqual(json.loads(self.mutations[-1][1]), {'size':2,'enabled':True,'expected_revision':0})
+        self.assertEqual(copies.input_value(), '2')
 
-    def test_edit_overlay_reloads_all_fields_when_switching_exercises(self):
+    def test_admin_settings_centralizes_controls_and_preserves_old_links(self):
+        self.settled('/dashboard')
+        self.page.locator('#workspace-navigation').get_by_role('link', name='Settings', exact=True).click()
+        self.page.get_by_role('heading', name='Settings', exact=True).wait_for()
+        sections = self.page.get_by_role('navigation', name='Page sections')
+        for label in ('Access and roles', 'Research settings', 'Pool policies', 'Platform'):
+            sections.get_by_role('link', name=label, exact=True).wait_for()
+        self.settled('/manage-users')
+        self.page.wait_for_url('**/settings/access')
+        self.page.get_by_role('button', name='Change role').first.wait_for()
+        self.settled('/research-attempts/settings?view=access')
+        self.page.wait_for_url('**/settings/access?view=research')
+        self.page.get_by_role('grid', name='Current research grants').wait_for()
+
+        self.settled('/settings/platform')
+        registration = self.page.get_by_role('switch', name='Allow new registrations')
+        self.assertTrue(registration.is_checked())
+        registration.click()
+        self.page.get_by_text('Closed', exact=True).wait_for()
+        self.assertEqual(self.mutations[-1][0], 'admin/settings/registration')
+        self.assertEqual(json.loads(self.mutations[-1][1]), {'enabled':False,'revision':0})
+        self.settled('/settings/platform')
+        self.assertFalse(registration.is_checked())
+
+    def test_edit_page_reloads_all_fields_when_switching_exercises(self):
         other=deepcopy(self.responses['admin/challenges/4/configuration'])
         other['data']['definition'].update(name='Second exercise',description='Different description',hint='Different hint')
         other['data']['definition']['vms'][0]['name']='second-machine'
@@ -214,24 +384,22 @@ class ManagementBrowserTests(BrowserFixture):
         self.assertEqual(self.page.get_by_label('General hint (optional)',exact=True).input_value(),'Different hint')
         self.assertEqual(self.page.get_by_role('group',name='Machine 1',exact=True).get_by_label('Machine name',exact=True).input_value(),'second-machine')
         for identifier,name in [(4,'The Glass Directory'),(5,'Second exercise'),(4,'The Glass Directory')]:
-            self.settled(f'/manage-ctf?edit={identifier}')
-            dialog=self.page.get_by_role('dialog')
-            dialog.get_by_label('Challenge name',exact=True).wait_for()
-            self.assertEqual(dialog.get_by_label('Challenge name',exact=True).input_value(),name)
-            self.assertLessEqual(dialog.evaluate('el => el.getBoundingClientRect().height'),self.page.viewport_size['height'])
-            dialog.get_by_role('button',name='Close',exact=True).click()
-            dialog.wait_for(state='detached')
-        self.settled('/manage-ctf')
-        self.page.get_by_role('button',name='Leaderboard',exact=True).first.click()
-        self.page.get_by_role('dialog').wait_for()
-        self.page.keyboard.press('Escape')
+            self.settled(f'/manage-ctf/{identifier}?view=edit')
+            field = self.page.get_by_label('Challenge name',exact=True)
+            field.wait_for()
+            self.assertEqual(field.input_value(),name)
+            self.assertEqual(self.page.get_by_role('dialog').count(),0)
+            self.page.get_by_role('navigation',name='Breadcrumb').get_by_role('link',name='Manage challenges').click()
+            self.page.wait_for_url('**/manage-ctf')
+        self.page.get_by_role('link',name='Leaderboard',exact=True).first.click()
+        self.page.get_by_role('heading', name='Leaderboard', exact=True).wait_for()
         self.assertEqual(self.page.get_by_role('dialog').count(),0)
 
     def test_native_review_receipt_has_guarded_reconciliation_workflow(self):
         operation={'id':'c'*32,'scope':'user','resource':1,'action':'launch_challenge','state':'NEEDS_REVIEW','started':'2026-11-19T09:00:00Z'}
         self.responses['admin/jobs/user/1']={'success':True,'data':{'current':operation,'operations':[operation]}}
         self.settled('/operations?tab=jobs&scope=user&resource=1')
-        self.page.locator('summary').filter(has_text='launch_challenge').click()
+        self.page.locator('[data-slot=collapsible-trigger]').filter(has_text='launch_challenge').click()
         self.page.get_by_role('button',name='Record reconciliation',exact=True).click()
         dialog=self.page.get_by_role('dialog')
         self.assertTrue(dialog.get_by_role('button',name='Mark reconciled').is_disabled())
@@ -295,9 +463,9 @@ class ManagementBrowserTests(BrowserFixture):
         self.page.get_by_role('button',name='Add network',exact=False).click()
         network=self.page.get_by_role('group',name='Network 2',exact=True)
         network.get_by_label('Network name',exact=True).fill('internal')
-        network.get_by_label('Student accessible',exact=True).uncheck()
-        network.get_by_label('DMZ',exact=True).check()
-        network.get_by_label('directory',exact=True).check()
+        network.get_by_role('checkbox', name='Student accessible',exact=True).uncheck()
+        network.get_by_role('checkbox', name='DMZ',exact=True).check()
+        network.get_by_role('checkbox', name='directory',exact=True).check()
         self.page.get_by_role('button',name='Save configuration',exact=True).click()
         self.page.wait_for_url('**/manage-ctf')
         endpoint,body,_=self.mutations[-1]
@@ -318,10 +486,11 @@ class ManagementBrowserTests(BrowserFixture):
 
     def test_revision_inspection_keeps_flag_values_out_of_rendered_page(self):
         self.settled('/manage-ctf?exercise=4')
-        self.page.get_by_role('button',name='Inspect revision',exact=True).click()
+        self.page.get_by_role('link',name='Inspect revision',exact=True).click()
         self.page.get_by_role('heading',name='Revision 1',exact=True).wait_for()
-        self.assertEqual(self.page.get_by_role('img',name='Challenge network preview').count(),1)
+        self.page.get_by_role('img',name='Challenge network preview').wait_for()
         self.assertNotIn('synthetic-private-value',self.page.locator('body').inner_text())
+        self.page.get_by_role('navigation',name='Breadcrumb').get_by_role('link',name='History',exact=True).click()
         self.page.get_by_role('button',name='Clone as draft',exact=True).click()
         dialog=self.page.get_by_role('dialog')
         dialog.get_by_label('New draft name',exact=True).fill('')

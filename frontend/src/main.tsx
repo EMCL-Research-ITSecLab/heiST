@@ -1,4 +1,4 @@
-import { Button } from './components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';

@@ -39,11 +39,22 @@ def attempts():
     }}
 
 
-@blueprint.post('/admin/research/grants')
+@blueprint.route('/admin/research/grants', methods=['GET', 'POST'])
 def grant():
     actor = require_admin()
     if not current_app.config['RESEARCH_CATALOG_ENABLED']:
         raise ApiError('Research catalog unavailable', 404)
+    if request.method == 'GET':
+        page = positive_id(request.args.get('page', '1'), 'page')
+        if page > 10000:
+            raise ApiError('Page is out of range')
+        rate_limit('research-grants-list', str(actor['id']), 60)
+        grants = repository().call('web_research_grants', actor['id'], page)
+        return {'success': True, 'data': {
+            'grants': [{**grant, 'user_id': str(grant['user_id']), 'exercise_id': str(grant['exercise_id'])}
+                       for grant in grants[:50]],
+            'has_next': len(grants) > 50,
+        }}
     rate_limit('research-grants', str(actor['id']), 30)
     data = body()
     identifier = positive_id(data.get('user_id'), 'user identifier')
@@ -61,6 +72,34 @@ def grant():
     except InsufficientPrivilege:
         raise ApiError('Administrator access required', 403) from None
     return {'success': True, 'data': {'changed': changed}}
+
+
+@blueprint.route('/admin/research/collection', methods=['GET', 'PUT'])
+def collection():
+    actor = require_admin()
+    if not current_app.config['RESEARCH_CATALOG_ENABLED']:
+        raise ApiError('Research catalog unavailable', 404)
+    repo = repository()
+    if request.method == 'PUT':
+        rate_limit('research-collection', str(actor['id']), 30)
+        data = body()
+        kind = choice(data.get('kind'), ('packets', 'host-events'), 'research stream')
+        enabled, revision = data.get('enabled'), data.get('revision')
+        if type(enabled) is not bool or type(revision) is not int or not 0 <= revision < 2**53:
+            raise ApiError('Invalid collection policy')
+        try:
+            if not repo.scalar('web_set_research_collection', actor['id'], kind, enabled, revision):
+                raise ApiError('Collection settings changed. Refresh and try again.', 409)
+        except InsufficientPrivilege:
+            raise ApiError('Administrator access required', 403) from None
+    policies = repo.call('web_research_collection', actor['id'])
+    if not policies:
+        raise ApiError('Administrator access required', 403)
+    return {'success': True, 'data': {
+        'streams': policies,
+        'inspection_configured': bool(current_app.config['RESEARCH_INSPECT_SSH_CONFIG']),
+        'export_configured': bool(current_app.config['RESEARCH_EXPORT_SSH_CONFIG']),
+    }}
 
 
 def _retention_days(data):
@@ -116,25 +155,34 @@ def recording_overview(identifier):
     overview = repository().call('web_research_recording_overview', actor['id'], attempt, one=True)
     if overview is None:
         raise ApiError('Research attempt not found', 404)
-    available = bool(current_app.config['RESEARCH_EXPORT_SSH_CONFIG']) and repository().scalar(
+    export_configured = bool(current_app.config['RESEARCH_EXPORT_SSH_CONFIG'])
+    available = export_configured and repository().scalar(
         'research_export_authorized', actor['id'], attempt) is True
-    return {'success': True, 'data': {**overview, 'may_export': available}}
+    inspectable = (
+        bool(current_app.config['RESEARCH_INSPECT_SSH_CONFIG']) and overview['coverage'] == 'measured'
+        and repository().scalar('research_inspection_attempt', actor['id'], attempt, False) == attempt
+    )
+    return {'success': True, 'data': {**overview, 'may_export': available, 'may_inspect': inspectable,
+                                     'export_configured': export_configured}}
 
 
 @blueprint.get('/research/attempts/<identifier>/export')
 def export_recording(identifier):
     actor = require_user()
     config = current_app.config['RESEARCH_EXPORT_SSH_CONFIG']
-    if (not current_app.config['RESEARCH_CATALOG_ENABLED'] or not config
-            or request.method != 'GET'):
+    if not current_app.config['RESEARCH_CATALOG_ENABLED'] or not config:
         raise ApiError('Research export unavailable', 404)
     if request.headers.get('Sec-Fetch-Site') == 'cross-site':
         raise ApiError('Request origin is not permitted', 403)
     attempt = positive_id(identifier, 'attempt identifier')
-    rate_limit('research-export', str(actor['id']), 5)
+    probe = request.method == 'HEAD'
+    rate_limit('research-export-check' if probe else 'research-export', str(actor['id']), 10 if probe else 5)
     if repository().scalar('research_export_authorized', actor['id'], attempt) is not True:
         raise ApiError('Research export unavailable', 404)
-    from .research_download import download
+    from .research_download import check_export, download
+    if probe:
+        check_export(config, actor['id'], attempt)
+        return '', 204, {'Cache-Control': 'private, no-store'}
     return download(config, actor['id'], attempt)
 
 
@@ -151,3 +199,17 @@ def remove_recording(identifier):
     if state is None:
         raise ApiError('Recording not found or deletion is unavailable', 404)
     return {'success': True, 'data': {'state': state}}, 202 if state == 'pending' else 200
+
+
+@blueprint.get('/research/attempts/<identifier>/inspection')
+@blueprint.get('/research/attempts/<identifier>/inspection/<chunk>')
+def research_inspection(identifier, chunk=None):
+    from .research_inspection import inspection
+    return inspection(identifier, live=False, chunk=chunk)
+
+
+@blueprint.get('/admin/instances/<identifier>/inspection')
+@blueprint.get('/admin/instances/<identifier>/inspection/<chunk>')
+def active_inspection(identifier, chunk=None):
+    from .research_inspection import inspection
+    return inspection(identifier, live=True, chunk=chunk)

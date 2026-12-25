@@ -14,9 +14,9 @@ list. One event can count in both groups.
 
 The research catalog records attempt metadata at activation and keeps it
 when the VM is torn down. In an appliance rehearsal, apply migrations
-`0018` through `0025` before setting `HEIST_RESEARCH_CATALOG_ENABLED=1`
+`0018` through `0028` before setting `HEIST_RESEARCH_CATALOG_ENABLED=1`
 on the web service. **Research attempts** shows eligible exercises for a
-viewer or training operator, and provides an administrator grant form.
+viewer or training operator, and links administrators to **Research settings** for retention and access grants.
 Grants are per exercise. A recording deletion grant alone does not grant
 permission to browse. Grant and revoke requests are audited.
 
@@ -62,16 +62,24 @@ attempt's recording. Deletion remains pending until storage acknowledges it.
   `python3 -m heist.monitoring.research_receiver --environment FILE --directory PATH/research`
   with OpenSSH `restrict` and no interactive shell. Use a private environment
   file and a dedicated database login with certificate verification. Grant only
-  usage of schema `api` and execution of `research_receive_policy` and
-  `research_commit_chunk`. Install zstd and Wireshark's `capinfos` on the storage VM.
+  usage of schema `api` and execution of `research_receive_policy`,
+  `research_commit_chunk`, `research_packet_scope` and
+  `research_commit_internal_packet`. Install zstd, capinfos and tshark on storage.
   Intake requires an explicit `HEIST_TRAINING_CAPTURE_ENABLED=1` in the receiver's
   environment. Require a zero exit status and a structured attempt/chunk receipt
   before removing the collector's closed file.
 - The receiver checks the activated attempt, original participant preference
   revision, database VM or isolated network ID, chunk interval, payload format,
   record count and checksum. Activation before migration `0020` has no source
-  binding. Shared DMZ networks are excluded. The collector must still verify that
-  it captured the claimed source and stopped when eligibility changed.
+  binding. Shared DMZ networks are excluded. Migration `0027` snapshots
+  assigned guest IP addresses at activation. The collector's capture filter
+  requires both endpoints to belong to the same attempt and one endpoint to
+  the observed network. VPN clients, shared infrastructure, external endpoints
+  and unassigned addresses are excluded before capture. The storage receiver
+  independently checks every frame before making the chunk readable.
+  Packet captures from before this migration stay on private storage and are
+  excluded from inspection and export. Attempts already active at migration
+  time need a new activation to record packets under the new policy.
   Recording consumers must enumerate confirmed database receipts. A database
   failure after a file reaches storage leaves a private pending marker. The
   cleanup worker checks markers older than five minutes against PostgreSQL and
@@ -97,11 +105,19 @@ attempt's recording. Deletion remains pending until storage acknowledges it.
   and `research_export_authorized`. Enable `HEIST_RESEARCH_EXPORT_ENABLED=1`
   on storage and point the web service's `HEIST_RESEARCH_EXPORT_SSH_CONFIG`
   at a configuration based on `deploy/archive/config/research-export.ssh.example`.
-  Export requests leave an audit entry and create no second archive copy.
+  The recording page checks the export connection before starting the browser
+  download. Deploy the storage worker and web API together so the storage
+  worker understands this check. The download request creates an audit entry
+  and streams the archive without creating a second copy.
+- **Monitoring → Live host activity** shows the current 15-minute command and
+  process window. A running challenge's monitoring page links to the same
+  analysis scoped to that assignment. Live updates run every 15 seconds and
+  can be paused while reviewing the chart and events.
 - The one-shot collector can be rehearsed with
   `python3 -m heist.monitoring.research_collect --kind KIND --source ID --environment FILE --spool PATH --ssh-config FILE`.
   Use a private, bounded spool on the capture node and a separate DB login
-  with schema usage and execute on `research_collect_source`. Packet capture
+  with schema usage and execute on `research_collect_source` and
+  `research_packet_scope`. Packet capture
   requires dumpcap's narrowly scoped capture permissions. The collector
   compares guest TAPs and bridge membership against the current assignment,
   polls policy during the sample, and stops if the assignment changes.
@@ -161,8 +177,8 @@ advertising complete or lossless coverage.
 See the [training preference controls](TRAINING-DATA.md) and
 [monitoring acceptance matrix](../testing/MONITORING.md). Before enabling research capture on production, verify that network scheduling follows activation and teardown, verify each guest contributes authenticated Wazuh events, and run the
 acceptance matrix on an appliance with simultaneous disposable assignments and
-a source reuse cycle. Verify both same-bridge guest traffic and the VPN ingress
-path. Confirm that opt-out stops delivery, storage confirms deletion, Viewer
+a source reuse cycle. Verify that same-bridge guest traffic is recorded and
+that VPN ingress and egress are absent from the research capture. Confirm that opt-out stops delivery, storage confirms deletion, Viewer
 downloads fail, and Training Operator archives can be validated with zstd.
 Stage and validate the host-only Grafana panels separately from the native
 attempt views. The drive that holds production VM disks is unsuitable as a
@@ -170,7 +186,7 @@ packet capture spool.
 
 ## Enable packet and host collection together
 
-1. Apply the release migrations through `0025` and deploy the same source
+1. Apply the release migrations through `0028` and deploy the same source
    and Python runtime under `/opt/heist-research` on the Proxmox, Wazuh manager,
    and backup storage hosts. Use separate database logins for packet discovery,
    host events, receipt, deletion, and export. Assign only the routines in
@@ -235,3 +251,81 @@ container, and records the analyzer version, image, input hash, and rules/config
 with the results. Install separate host-only Grafana views after checking their
 datasource queries. Keep existing operational sensors until their boundary
 coverage has been measured.
+
+## Investigate traffic and host activity in heiST
+
+In **Running challenges**, open the active instance. Its Overview, Topology
+and Operations views show assignment, network and lifecycle details. Select
+**Challenge monitoring** to investigate traffic and host activity.
+Breadcrumbs link back to the instance and list. The network view follows the latest verified packet chunk over
+authenticated HTTPS every 10 seconds. Choose a chunk or pause live updates to
+inspect a fixed page. **Live host activity** refreshes every 15 seconds
+from the instance-scoped operational index. **Recorded host events** reads
+from the verified archive, like the network view. Recorded streams still
+honor training exclusions. Upload rotation and transfer introduce delay, so
+the newest verified packet can precede the current time. No shared or
+post-NAT traffic is used to fill the gap.
+
+From **Research attempts**, open a recording and select **Open monitoring**.
+Admins and exercise-scoped Viewers can inspect verified recordings.
+Training Operators can export under their separate grant. Access to the
+packet or event page is checked on every request and again after the storage
+worker has read it. Opt-out, revocation and pending deletion invalidate
+inspection. Packet views decode frame, interface, endpoint, transport, DNS
+query and TLS server-name metadata. Raw packet bytes remain in the private
+recording. ShadCN charts show a timeline or breakdown of the displayed rows.
+Filter the entire selected packet chunk by protocol, exact IP address or
+port. Table search and ordering apply within each loaded page.
+
+Apply migrations `0026` and `0027` and configure the dedicated storage inspection role
+using `deploy/monitoring/config/research-db-grants.sql` with the
+`inspection_role` role name. Use a separate
+pinned SSH key with OpenSSH `restrict` and a forced command on storage:
+
+```bash
+python3 -m heist.monitoring.research_inspect --environment /etc/heist/archive/research-inspect.env \
+  --directory /var/lib/heist-archive/research --scratch /var/lib/heist-research-inspection
+```
+
+Install tshark and zstd on storage. Provide a private environment file for
+the restricted DB login and set `HEIST_RESEARCH_INSPECT_ENABLED=1`. The
+scratch directory must belong to the unprivileged archive service user. It
+holds at most one temporary decoded chunk at a time. The web service's
+`HEIST_RESEARCH_INSPECT_SSH_CONFIG` should point to a configuration based
+on `deploy/archive/config/research-inspect.ssh.example`. Test with a
+disposable active attempt and verify that another exercise's Viewer, an
+ordinary student, and an opted-out participant's recording cannot be read.
+
+### Reduce detector noise before changing engines
+
+Use Zeek for protocol and connection context and use a small Zeek Notice
+policy for rules the team can explain and tune. Keep Suricata at the
+boundaries where signature detection is needed. The
+`research-suricata-alerts.yaml` replay profile emits rule-match alerts
+without duplicate protocol and flow logs. Compare events per capture,
+duplicate alert rate, rule provenance and detection coverage on the same
+verified capture before changing live sensor settings. [Zeek Notice
+framework](https://docs.zeek.org/en/v7.2.2/frameworks/notice.html) ·
+[Suricata EVE output](https://docs.suricata.io/en/suricata-8.0.0/output/eve/eve-json-output.html)
+
+If replacing the signature engine, compare **Snort 3** on the same captures
+and reviewed rules. If the primary gap is full session and byte-level
+search, evaluate **Arkime** separately. It indexes sessions and can provide
+full PCAP drill-down. Account for the extra index and access controls before
+adding it alongside the heiST archive. [Snort 3 rule guide](https://docs.snort.org/rules/) ·
+[Arkime session and packet inspection](https://arkime.com/)
+
+## Manage collection from heiST
+
+After migration `0028`, administrators can open **Settings → Research settings → Collection** or follow
+**Research settings** from **Platform status → Data governance**. Exercise grants
+are managed in **Settings → Access and roles → Current research grants**. Packet and host-event collection can be paused independently.
+Pausing stops new receipts and source collection for that stream. Resuming
+accepts data from the new policy timestamp onward. Existing recordings remain
+subject to retention, deletion, and access settings. Policy changes are audited
+with the administrator, stream, timestamp, and revision.
+
+The controls govern the research pipeline. The existing environment enablement,
+storage reserve, eligible challenge scope, and participant preferences still
+apply. Inspection and export configuration use the deployment's SSH settings.
+Host logs used by operational monitoring remain governed by their own policy.

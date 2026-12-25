@@ -1,11 +1,11 @@
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Badge } from '../../components/ui.tsx';
-import { Switch } from '../../components/shadcn/primitives/switch';
+import { Switch } from '@/components/ui/switch';
 import { text } from '../../lib/data.ts';
 import { healthTone, monitoringView } from '../../lib/monitoring.ts';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { DataTable } from '../../components/shadcn/DataTable.tsx';
+import { DataTable } from '../../components/DataTable.tsx';
 
 export function MonitoringPanel({ value }: { value: unknown }) {
   const { t } = useI18n();

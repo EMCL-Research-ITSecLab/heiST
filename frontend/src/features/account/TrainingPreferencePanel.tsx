@@ -1,5 +1,5 @@
-import { Button } from '../../components/shadcn/primitives/button';
-import { Checkbox } from '../../components/shadcn/Controls.tsx';
+import { Button } from '@/components/ui/button';
+import { CheckboxField } from '../../components/Controls.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
 import { Card, Notice, ResourceState } from '../../components/ui.tsx';
@@ -39,14 +39,12 @@ export function TrainingPreferencePanel() {
       <Notice error={action.error} message={action.message} />
       <ResourceState {...resource}>
         {typeof data.opted_out === 'boolean' ? (
-          <label className="check">
-            <Checkbox
-              checked={!(choice ?? truth(data.opted_out))}
-              disabled={action.busy}
-              onChange={(event) => change(!event.target.checked)}
-            />
-            <span>{t('privacy.allowMyChallengeTrafficInTrainingDatasets')}</span>
-          </label>
+          <CheckboxField
+            label={t('privacy.allowMyChallengeTrafficInTrainingDatasets')}
+            checked={!(choice ?? truth(data.opted_out))}
+            disabled={action.busy}
+            onCheckedChange={(checked) => change(!checked)}
+          />
         ) : (
           <p>
             {t('privacy.trainingPreferenceCouldNotBeLoaded') + ' '}

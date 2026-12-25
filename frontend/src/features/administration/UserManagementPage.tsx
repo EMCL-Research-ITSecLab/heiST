@@ -1,18 +1,10 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { TableFilterInput, TableFilterSelect } from '../../components/TableFilters';
+import { Button } from '@/components/ui/button';
 import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState } from 'react';
-import {
-  Badge,
-  Card,
-  Confirm,
-  Empty,
-  Field,
-  Notice,
-  PageTitle,
-  ResourceState,
-  Select,
-} from '../../components/ui.tsx';
+import { Badge, Card, Confirm, Empty, Field, Notice, ResourceState } from '../../components/ui.tsx';
 import { Link } from '../../lib/router.tsx';
 import { request } from '../../lib/api.ts';
 import { date, number, payload, row, rows, text, truth, type Row } from '../../lib/data.ts';
@@ -24,14 +16,14 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 type UserSort = 'user' | 'role' | 'sessions' | 'instance' | 'last_login';
 
 type UserAction = 'role' | 'password' | 'revoke_sessions';
 type Selection = { user: Row; kind: UserAction };
 
-export function ManageUsers() {
+export function AccountAccessEditor() {
   const { t } = useI18n();
   const session = useSession();
   const [search, setSearch] = useState('');
@@ -93,46 +85,41 @@ export function ManageUsers() {
 
   return (
     <>
-      <PageTitle
-        title={t('navigation.users')}
-        eyebrow={t('routing.administration')}
-        description={t('users.accountsRolesAndActiveSessions')}
-        action={
-          <Button variant="outline" className="secondary" onClick={resource.reload}>
-            {t('common.actions.refresh')}
-          </Button>
-        }
-      />
       <Notice error={action.error} message={action.message} />
-      <Card>
-        <div className="filter-bar">
-          <Field
-            label={t('users.findAUser')}
-            value={search}
-            maxLength={100}
-            placeholder={t('users.usernameOrEmail')}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            label={t('common.labels.role')}
-            value={role}
-            options={[
-              ['all', t('common.all')],
-              ['admin', t('audit.administrator')],
-              ['student', t('authoring.student')],
-            ]}
-            onChange={(event) => {
-              setRole(event.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-      </Card>
       <ResourceState {...resource}>
-        <Card title={t('overview.accounts')}>
+        <Card
+          title={t('overview.accounts')}
+          action={
+            <Button variant="outline" size="sm" onClick={resource.reload}>
+              {t('common.actions.refresh')}
+            </Button>
+          }
+        >
+          <div className="filter-bar">
+            <TableFilterInput
+              label={t('users.findAUser')}
+              value={search}
+              maxLength={100}
+              placeholder={t('users.usernameOrEmail')}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+            <TableFilterSelect
+              label={t('common.labels.role')}
+              value={role}
+              options={[
+                ['all', t('common.all')],
+                ['admin', t('audit.administrator')],
+                ['student', t('authoring.student')],
+              ]}
+              onChange={(event) => {
+                setRole(event.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
           {rows(data.users).length ? (
             <Grid
               aria-label={t('overview.accounts')}
@@ -185,20 +172,22 @@ export function ManageUsers() {
                       <GridCell>
                         {number(user.sessions)}
                         {Boolean(operation.state) && (
-                          <details>
-                            <summary>
+                          <Collapsible>
+                            <CollapsibleTrigger>
                               {t('users.operation') + ' '}
                               {text(operation.state)}
-                            </summary>
-                            <p className="prose">
-                              {text(operation.action)} · {text(operation.id)}
-                              <br />
-                              {t('users.scope') + ' '}
-                              {text(operation.scope)}
-                              {' ' + t('users.resource') + ' '}
-                              {number(operation.resource)}
-                            </p>
-                          </details>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                              <p className="prose">
+                                {text(operation.action)} · {text(operation.id)}
+                                <br />
+                                {t('users.scope') + ' '}
+                                {text(operation.scope)}
+                                {' ' + t('users.resource') + ' '}
+                                {number(operation.resource)}
+                              </p>
+                            </CollapsibleContent>
+                          </Collapsible>
                         )}
                       </GridCell>
                       <GridCell>

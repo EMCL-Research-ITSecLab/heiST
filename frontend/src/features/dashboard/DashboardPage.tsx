@@ -1,7 +1,7 @@
 import { ArrowRight, Award, Compass, FlaskConical, Flag, Gauge, Medal, Trophy } from 'lucide-react';
 import { useEffect } from 'react';
-import { Button } from '../../components/shadcn/primitives/button';
-import { Badge } from '../../components/shadcn/primitives/badge';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { ActivityList, Card, ResourceState } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, timestamp, truth, type Row } from '../../lib/data.ts';
 import { useI18n } from '../../lib/i18n.tsx';
@@ -33,11 +33,13 @@ export function Dashboard() {
       <header className="dashboard-title">
         <h1>{title}</h1>
         {user?.researchAccess && (
-          <Button asChild variant="outline">
-            <Link href="/research-attempts">
-              <FlaskConical aria-hidden="true" />
-              {t('research.title')}
-            </Link>
+          <Button
+            nativeButton={false}
+            render={<Link href="/research-attempts" role="link" />}
+            variant="outline"
+          >
+            <FlaskConical aria-hidden="true" />
+            {t('research.title')}
           </Button>
         )}
       </header>
@@ -119,15 +121,17 @@ function LabBanner({ active, activeId }: { active: Row; activeId: number }) {
         ) : (
           <p>{t('dashboard.pickExercise')}</p>
         )}
-        <Button asChild className="dashboard-banner-action">
-          <Link href={running ? '/challenge?id=' + activeId : '/explore'}>
-            {running
-              ? waiting || expired
-                ? t('dashboard.openLabStatus')
-                : t('dashboard.resumeLab')
-              : t('dashboard.browseChallenges')}
-            <ArrowRight aria-hidden="true" />
-          </Link>
+        <Button
+          nativeButton={false}
+          render={<Link href={running ? '/challenge?id=' + activeId : '/explore'} role="link" />}
+          className="dashboard-banner-action"
+        >
+          {running
+            ? waiting || expired
+              ? t('dashboard.openLabStatus')
+              : t('dashboard.resumeLab')
+            : t('dashboard.browseChallenges')}
+          <ArrowRight aria-hidden="true" />
         </Button>
       </div>
     </section>

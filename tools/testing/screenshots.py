@@ -29,7 +29,7 @@ PAGES = {
     'artifacts': ('/upload-diskfile','admin'),
     'manage_announcements': ('/manage-announcements','admin'),
     'operations': ('/operations', 'admin'),
-    'platform_health': ('/operations?tab=health', 'admin'),
+    'platform_health': ('/monitoring', 'admin'),
     'operation_history': ('/operations?tab=jobs&scope=user&resource=2', 'admin'),
     'capacity': ('/operations?tab=capacity', 'admin'),
     'data_governance': ('/operations?tab=data', 'admin'),
@@ -38,14 +38,28 @@ PAGES = {
     'grading': ('/operations?tab=grading', 'admin'),
     'german_dashboard': ('/dashboard', 'admin'),
     'german_grading': ('/operations?tab=grading', 'admin'),
-    'edit_challenge': ('/manage-ctf?edit=4', 'admin'),
-    'exercise_history': ('/manage-ctf?exercise=4', 'admin'),
-    'monitoring_activity': ('/operations?tab=health', 'admin'),
-    'users': ('/manage-users','admin'),
+    'edit_challenge': ('/manage-ctf/4?view=edit', 'admin'),
+    'challenge_leaderboard': ('/manage-ctf/4?view=leaderboard', 'admin'),
+    'exercise_revision': ('/manage-ctf/4?view=history&revision=1', 'admin'),
+    'exercise_history': ('/manage-ctf/4?view=history', 'admin'),
+    'monitoring_activity': ('/monitoring/host-activity', 'admin'),
+    'monitoring_packets': ('/manage-instances/101/monitoring?view=packets', 'admin'),
+    'monitoring_recorded_hosts': ('/research-attempts/91/monitoring?view=host-events', 'research_viewer'),
+    'users': ('/settings/access','admin'),
+    'settings': ('/settings','admin'),
+    'settings_platform': ('/settings/platform','admin'),
+    'settings_pools': ('/settings/pools','admin'),
+    'settings_pool_policy': ('/settings/pools?exercise=4','admin'),
     'instances': ('/manage-instances','admin'),
     'research_attempts': ('/research-attempts','admin'),
-    'research_recording': ('/research-attempts','admin'),
-    'instance_details': ('/manage-instances','admin'),
+    'research_recording': ('/research-attempts/91','admin'),
+    'research_settings': ('/settings/research','admin'),
+    'research_retention': ('/settings/research?view=retention','admin'),
+    'research_access': ('/settings/access?view=research','admin'),
+    'instance_details': ('/manage-instances/101','admin'),
+    'instance_topology': ('/manage-instances/101?view=topology','admin'),
+    'instance_operations': ('/manage-instances/101?view=operations','admin'),
+    'monitoring_live_hosts': ('/manage-instances/101/monitoring/host-activity','admin'),
     'login': ('/login', 'guest'),
     'signup': ('/signup', 'guest'),
     'reset_password': ('/reset-password','student'),
@@ -56,13 +70,16 @@ PAGES = {
     'mobile': ('/dashboard', 'student'),
     'collapsed_navigation': ('/dashboard','admin'),
 }
-ALIASES = {'/':'landing','/profile_public?username=investigator':'public_profile'}
+ALIASES = {'/':'landing','/profile_public?username=investigator':'public_profile','/monitoring?instance=101':'monitoring_packets','/operations?tab=health':'platform_health'}
+ALIASES.update({'/manage-users':'users', '/research-attempts/settings':'research_settings'})
 
 
 def check_routes():
     source=(ROOT/'frontend/src/App.tsx').read_text().split('export const routes = [',1)[1].split('] as const',1)[0]
     declared=set(re.findall(r"\['([^']+)'",source))
     captured={route.split('?')[0] for route,_ in PAGES.values()} | {route.split('?')[0] for route in ALIASES}
+    captured = {re.sub(r'(/(?:manage-instances|research-attempts|manage-ctf)/)[0-9]+(?=/|$)', r'\1:id', path)
+                for path in captured}
     captured.discard('/profile/investigator');captured.add('/profile/:username')
     if declared-captured:raise RuntimeError('Routes without documentation captures: '+str(sorted(declared-captured)))
 
@@ -83,6 +100,9 @@ def capture(output):
                     fixture.responses = responses()
                     if name == 'student_dashboard':
                         fixture.responses['dashboard']['data']['active_challenge'] = None
+                    if name == 'research_recording':
+                        fixture.responses['research/attempts/91/recording']['data'].update(
+                            export_configured=True, may_export=True)
                     viewport = {'width': 390, 'height': 844} if name == 'mobile' else {'width': 1440, 'height': 1000}
                     fixture.page.set_viewport_size(viewport)
                     fixture.context.add_init_script(f"localStorage.setItem('heist-theme', {json.dumps(theme)})")
@@ -121,33 +141,42 @@ def capture(output):
                         fixture.page.get_by_label('Flag description').fill('Find the identity permission boundary.')
                         fixture.page.get_by_role('button',name='Add hint',exact=False).click()
                         fixture.page.get_by_label('Hint text').fill('Compare the permissions on both networks.')
+                    if name == 'monitoring_packets':
+                        fixture.page.get_by_role('grid',name='Packets',exact=True).wait_for()
+                    if name == 'monitoring_recorded_hosts':
+                        fixture.page.get_by_role('grid',name='Host events',exact=True).wait_for()
                     if name == 'research_recording':
-                        fixture.page.get_by_role('row').filter(has_text='#91').get_by_role('button',name='Inspect recording').click()
                         fixture.page.get_by_role('table',name='Capture stream').wait_for()
                     if name == 'instance_details':
-                        fixture.page.get_by_role('row').filter(has_text='101').get_by_role('button',name='Inspect',exact=True).click()
+                        fixture.page.get_by_role('heading',name='Assignment',exact=True).wait_for()
+                    if name == 'instance_topology':
+                        fixture.page.get_by_role('heading',name='Sensor coverage',exact=True).wait_for()
+                    if name == 'instance_operations':
                         fixture.page.get_by_role('heading',name='Latest operation',exact=True).wait_for()
-                    if name == 'exercise_history':
-                        fixture.page.get_by_role('button',name='Inspect revision',exact=True).click()
+                    if name == 'monitoring_live_hosts':
+                        fixture.page.get_by_role('grid',name='Recent command and process events').wait_for()
+                    if name == 'settings_platform':
+                        fixture.page.get_by_role('switch',name='Allow new registrations',exact=True).wait_for()
+                    if name == 'settings_pools':
+                        fixture.page.get_by_role('grid',name='Pool policies',exact=True).wait_for()
+                    if name == 'settings_pool_policy':
+                        fixture.page.get_by_label('Ready copies',exact=True).wait_for()
+                    if name == 'research_settings':
+                        fixture.page.get_by_role('switch',name='Network packets',exact=True).wait_for()
+                    if name == 'research_retention':
+                        fixture.page.get_by_text('Keep recordings indefinitely.',exact=True).wait_for()
+                    if name == 'research_access':
+                        fixture.page.get_by_label('User ID',exact=True).wait_for()
+                    if name == 'exercise_revision':
                         fixture.page.get_by_role('heading',name='Revision 1',exact=True).wait_for()
-                    if name in ('edit_challenge', 'exercise_history'):
-                        dialog = fixture.page.get_by_role('dialog')
-                        if name == 'edit_challenge':
-                            dialog.get_by_label('Challenge name', exact=True).wait_for()
-                        dialog.locator('.topology-scroll').evaluate_all(
-                            "elements => elements.forEach(element => { element.style.maxHeight = 'none'; element.style.overflow = 'visible'; })")
-                        dialog_height = dialog.evaluate('element => element.scrollHeight')
-                        viewport['height'] = max(viewport['height'], dialog_height + 80)
-                        fixture.page.set_viewport_size(viewport)
-                        fixture.page.wait_for_function(
-                            """() => {
-                                const dialog = document.querySelector('[role="dialog"]');
-                                return dialog && dialog.scrollHeight <= dialog.clientHeight;
-                            }""")
+                        fixture.page.get_by_role('img',name='Challenge network preview').wait_for()
+                    if name == 'edit_challenge':
+                        fixture.page.get_by_label('Challenge name',exact=True).wait_for()
+                    if name == 'challenge_leaderboard':
+                        fixture.page.get_by_role('grid',name='Leaderboard',exact=True).wait_for()
                     if name == 'operation_history':
                         fixture.page.get_by_text('admin_rebuild',exact=False).last.click()
-                    if name in ('instance_details', 'monitoring_activity'):
-                        fixture.page.get_by_role('button',name='Load activity',exact=True).click()
+                    if name == 'monitoring_activity':
                         fixture.page.get_by_role('grid',name='Recent command and process events').wait_for()
                     if name in ('dashboard', 'german_dashboard', 'collapsed_navigation'):
                         fixture.page.get_by_text('Monitoring checks failed',exact=True).wait_for()

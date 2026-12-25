@@ -1,5 +1,5 @@
 import { ArrowRight, Blocks, Server } from 'lucide-react';
-import { Badge } from '../../components/shadcn/primitives/badge';
+import { Badge } from '@/components/ui/badge';
 import { Card } from '../../components/ui.tsx';
 import { payload, row, text, timestamp, truth } from '../../lib/data.ts';
 import { useI18n } from '../../lib/i18n.tsx';
@@ -39,7 +39,7 @@ export function DashboardOperations() {
     <Card
       title={t('navigation.platformStatus')}
       className="dashboard-panel dashboard-operations"
-      action={<Link href="/operations?tab=health">{t('dashboard.openDiagnostics')}</Link>}
+      action={<Link href="/monitoring">{t('dashboard.openDiagnostics')}</Link>}
     >
       <div className="dashboard-health">
         <Badge
@@ -48,7 +48,7 @@ export function DashboardOperations() {
             unavailable || failed
               ? 'border-danger text-danger'
               : warning || unverified || resource.loading
-                ? 'border-line text-muted'
+                ? 'border-line text-muted-foreground'
                 : 'border-success text-success'
           }
         >

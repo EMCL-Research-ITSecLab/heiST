@@ -1,7 +1,9 @@
 """Browser authentication contracts with revocable sessions and legacy hash upgrades."""
 import re
 import hmac
+from pathlib import Path
 from flask import Blueprint, current_app, g, request
+from psycopg2 import Error as DatabaseError
 
 from heist.security.passwords import hash_password, needs_rehash, verify_password
 from .context import body, rate_limit, repository, require_user, rotate_session, sessions
@@ -52,10 +54,21 @@ def user_result():
     return result
 
 
+def registration_open(*, lock=False):
+    if not registration_enabled(current_app.config):
+        return False
+    return repository().scalar('web_registration_allowed', lock) is True
+
+
 @blueprint.get('/site')
 def site_settings():
-    return {'success':True,'data':{'registration_enabled':registration_enabled(current_app.config),
-                                  'legal':legal_settings(current_app.config)}}
+    try:
+        available = not Path(current_app.config['MAINTENANCE_FILE']).exists() and registration_open()
+    except DatabaseError:
+        # Keep public policy links reachable when signup cannot be verified.
+        available = False
+    return {'success': True, 'data': {'registration_enabled': available,
+                                      'legal': legal_settings(current_app.config)}}
 
 
 @blueprint.get('/session')
@@ -66,7 +79,7 @@ def bootstrap():
     return {'success': True, 'data': {'is_logged_in': g.user is not None, 'user': user_result(),
             'requires_password_change': bool(g.user and g.user.get('password_reset')),
             'csrf_token': sessions().csrf(g.raw_session),
-            'registration_enabled': registration_enabled(current_app.config),
+            'registration_enabled': registration_open(),
             'legal': legal_settings(current_app.config)}}
 
 
@@ -97,7 +110,7 @@ def logout():
 
 @blueprint.post('/signup')
 def signup():
-    if not registration_enabled(current_app.config):
+    if not registration_open():
         raise ApiError('Registration is currently closed', 403)
     rate_limit('signup-ip', request.remote_addr or 'unknown', 5, 3600)
     value = body()
@@ -125,6 +138,8 @@ def signup():
     try:
         repo = repository()
         with repo.transaction():
+            if not registration_open(lock=True):
+                raise ApiError('Registration is currently closed', 403)
             created = repo.call('create_user', username, email, encoded, '', request.remote_addr, one=True)
             repo.call('web_record_registration',created['id'],legal['version'],legal['imprint_url'],legal['privacy_url'],legal['terms_url'])
             repo.call('web_set_training_preference',created['id'],training_opt_out)

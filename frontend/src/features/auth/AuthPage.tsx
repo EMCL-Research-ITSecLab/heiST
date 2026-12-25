@@ -1,8 +1,8 @@
-import { Button } from '../../components/shadcn/primitives/button';
-import { Checkbox } from '../../components/shadcn/Controls.tsx';
+import { Button } from '@/components/ui/button';
+import { CheckboxField } from '../../components/Controls.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
-import { Field, Notice } from '../../components/ui.tsx';
+import { Card, Field, Notice } from '../../components/ui.tsx';
 import { post } from '../../lib/api.ts';
 import { safeNext, text } from '../../lib/data.ts';
 import { Link, useRouter } from '../../lib/router.tsx';
@@ -54,7 +54,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'reset-password'
   }
   return (
     <div className="auth-layout">
-      <section className="auth-form card">
+      <Card className="auth-form">
         <h1>{t(title)}</h1>
         {reset && <p className="muted">{t('auth.changeYourPasswordToContinue')}</p>}
         <Notice error={action.error} message={action.message} />
@@ -117,27 +117,33 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'reset-password'
                   required
                   maxLength={256}
                 />
-                <label className="check legal-acceptance">
-                  <Checkbox name="accept_legal" value="true" required />
-                  <span>
-                    {t('auth.iAcceptThe') + ' '}
-                    <a href={session.legal.terms_url} target="_blank" rel="noopener noreferrer">
-                      {t('navigation.termsOfService')}
-                    </a>
-                    {' ' + t('auth.and') + ' '}
-                    <a href={session.legal.privacy_url} target="_blank" rel="noopener noreferrer">
-                      {t('auth.privacyPolicy')}
-                    </a>
-                    .
-                  </span>
-                </label>
+                <CheckboxField
+                  className="legal-acceptance"
+                  name="accept_legal"
+                  value="true"
+                  required
+                  label={
+                    <span>
+                      {t('auth.iAcceptThe') + ' '}
+                      <a href={session.legal.terms_url} target="_blank" rel="noopener noreferrer">
+                        {t('navigation.termsOfService')}
+                      </a>
+                      {' ' + t('auth.and') + ' '}
+                      <a href={session.legal.privacy_url} target="_blank" rel="noopener noreferrer">
+                        {t('auth.privacyPolicy')}
+                      </a>
+                      .
+                    </span>
+                  }
+                />
               </>
             )}
-            <label className="check">
-              <Checkbox checked={visible} onChange={(e) => setVisible(e.target.checked)} />
-              {t('auth.showPasswords')}
-            </label>
-            <Button className="full" disabled={action.busy}>
+            <CheckboxField
+              label={t('auth.showPasswords')}
+              checked={visible}
+              onCheckedChange={setVisible}
+            />
+            <Button type="submit" className="full" disabled={action.busy}>
               {action.busy
                 ? t('common.pleaseWait')
                 : signup
@@ -157,7 +163,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'reset-password'
             </Link>
           </p>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

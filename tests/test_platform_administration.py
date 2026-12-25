@@ -89,6 +89,7 @@ class PlatformAdministrationTests(unittest.TestCase):
         from contextlib import closing
         from heist.monitoring.research_archive import ResearchArchive
         from heist.monitoring.research_receiver import receive
+        from heist.monitoring.research_inspect import inspect
         from tests.test_research_receiver import frame, host_recording
 
         for name, dmz in (('isolated', False), ('shared', True)):
@@ -104,6 +105,17 @@ class PlatformAdministrationTests(unittest.TestCase):
             VALUES (%s,'research',%s,1,1) RETURNING id""", (self.template, disk))[0][0]
         machine = self.sql("""INSERT INTO machines(machine_template_id,challenge_id)
             VALUES (%s,%s) RETURNING id""", (template, self.instance))[0][0]
+        from ipaddress import ip_network
+        subnet = ip_network(self.subnet)
+        guest = str(subnet[2])
+        for device, address, mac in (
+            ('isolated', guest, '02:00:00:00:00:02'),
+            ('shared', str(subnet[3]), '02:00:00:00:00:03'),
+        ):
+            self.sql("""INSERT INTO network_connections (machine_id,network_id,client_mac,client_ip)
+                        SELECT %s,n.id,%s,%s FROM networks n
+                        WHERE n.challenge_id=%s AND n.host_device=%s""",
+                     (machine, mac, address, self.instance, device))
         enrolled = self.sql("""INSERT INTO research_host_enrollment(machine_id,agent_id,registered_at)
             VALUES (%s,'017',NOW()-INTERVAL '1 minute') RETURNING registered_at""", (machine,))[0][0]
         start = self.sql("""INSERT INTO instance_activations(challenge_id,user_id,attempt_id)
@@ -112,6 +124,9 @@ class PlatformAdministrationTests(unittest.TestCase):
             JOIN networks n ON n.id=s.source_id WHERE s.attempt_id=%s AND s.kind='packets'""",
             (self.grade,))
         self.assertEqual([device for _, device in networks], ['isolated'])
+        self.assertEqual(self.sql('SELECT * FROM api.research_packet_scope(%s,%s,%s)',
+                                  (self.grade, self.instance, networks[0][0])),
+                         [([guest], [guest])])
         manifest, payload = host_recording(
             start, attempt_id=self.grade, instance_id=self.instance, source_id=machine,
             participants=[{'user_id': self.user_id, 'preference_revision': 1}],
@@ -132,7 +147,8 @@ class PlatformAdministrationTests(unittest.TestCase):
                     api.research_receive_policy(BIGINT,BIGINT,TEXT,BIGINT,TIMESTAMPTZ,TIMESTAMPTZ),
                     api.research_commit_chunk(BIGINT,BIGINT,TEXT,BIGINT,TIMESTAMPTZ,TIMESTAMPTZ,BIGINT,BIGINT,TEXT,BIGINT,BIGINT,BIGINT),
                     api.research_collect_source(TEXT,BIGINT),api.research_collect_active_networks(),
-                    api.research_host_source(BIGINT,TEXT,TIMESTAMPTZ,BOOLEAN)
+                    api.research_host_source(BIGINT,TEXT,TIMESTAMPTZ,BOOLEAN),
+                    api.research_inspection_chunk(BIGINT,BIGINT,BOOLEAN,TEXT)
                     TO {}''').format(sql.Identifier(self.observer_role)))
                 cursor.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(self.observer_role)))
             with self.assertRaises(self.psycopg2.errors.InsufficientPrivilege), worker, worker.cursor() as cursor:
@@ -154,6 +170,11 @@ class PlatformAdministrationTests(unittest.TestCase):
             self.assertEqual(result, receive(worker, archive, frame(manifest, payload), enabled=True))
             self.assertEqual(self.sql('SELECT chunk_id FROM research_chunks WHERE attempt_id=%s',
                                       (self.grade,)), [(result['chunk_id'],)])
+            legacy_id = 'e' * 64
+            self.sql("""INSERT INTO research_chunks
+                        (attempt_id,chunk_id,kind,source_id,started_at,ended_at,records,raw_bytes)
+                        VALUES (%s,%s,'packets',%s,%s,%s,1,100)""",
+                     (self.grade, legacy_id, networks[0][0], manifest['started_at'], manifest['ended_at']))
             from heist.platform.management import research_delivery
             from psycopg2.extras import RealDictCursor
             with closing(self.psycopg2.connect(**self.settings)) as diagnostics:
@@ -162,10 +183,56 @@ class PlatformAdministrationTests(unittest.TestCase):
                 self.assertEqual(delivery['capture_status'], 'receiving')
                 self.assertGreaterEqual(next(stream['reporting_sources'] for stream in delivery['streams']
                                              if stream['kind'] == 'host-events'), 1)
+            from datetime import datetime, timezone
+            packet_policy = next(item for item in self.repo.call('web_research_collection', self.admin)
+                                 if item['kind'] == 'packets')
+            host_policy = next(item for item in self.repo.call('web_research_collection', self.admin)
+                               if item['kind'] == 'host-events')
+            self.assertTrue(self.repo.scalar('web_set_research_collection', self.admin,
+                                             'packets', False, packet_policy['revision']))
+            self.assertNotIn(networks[0][0], active_networks(worker))
+            self.assertIsNotNone(host_scope(worker, machine, '017', start))
+            self.assertTrue(self.repo.scalar('web_set_research_collection', self.admin,
+                                             'packets', True, packet_policy['revision'] + 1))
+            self.assertIn(networks[0][0], active_networks(worker))
+            self.assertTrue(self.repo.scalar('web_set_research_collection', self.admin,
+                                             'host-events', False, host_policy['revision']))
+            self.assertIsNone(host_scope(worker, machine, '017', start))
+            with self.assertRaises(PermissionError):
+                receive(worker, archive, frame(manifest, payload), enabled=True)
+            self.assertTrue(self.repo.scalar('web_set_research_collection', self.admin,
+                                             'host-events', True, host_policy['revision'] + 1))
+            with self.assertRaises(PermissionError):
+                receive(worker, archive, frame(manifest, payload), enabled=True)
+            now = datetime.now(timezone.utc)
+            self.assertIsNotNone(host_scope(worker, machine, '017', now))
+            # The remainder of this fixture exercises pre-existing receipts and their original window.
+            self.sql('UPDATE public.research_collection_policy SET changed_at=NULL')
             self.assertIsNone(self.repo.call('web_research_recording_overview', self.user_id,
                                              self.grade, one=True))
+            query = {'actor_id': self.user_id, 'subject_id': self.grade, 'live': False,
+                     'chunk': result['chunk_id'], 'offset': 0}
+            with self.assertRaises(PermissionError):
+                inspect(worker, archive.root, query)
+            self.assertIsNone(self.repo.scalar('research_inspection_attempt', self.user_id, self.instance, True))
+            self.assertEqual(self.repo.scalar('research_inspection_attempt', self.admin, self.instance, True),
+                             self.grade)
+
             self.repo.scalar('web_manage_research_grant', self.admin, self.user_id, self.template, 'viewer', True)
             overview = self.repo.call('web_research_recording_overview', self.user_id, self.grade, one=True)
+            chunks = self.repo.call('web_research_inspection_chunks', self.user_id, self.grade, False,
+                                    'host-events', None)
+            self.assertEqual(self.repo.call('web_research_inspection_chunks', self.user_id,
+                                            self.grade, False, 'packets', None), [])
+            with self.assertRaises(PermissionError):
+                inspect(worker, archive.root, {**query, 'chunk': legacy_id})
+            self.assertEqual([entry['chunk_id'] for entry in chunks], [result['chunk_id']])
+            page = inspect(worker, archive.root, query)
+            self.assertEqual(page['rows'][0]['kind'], 'command')
+            self.assertFalse(page['next_offset'])
+            with self.assertRaises(PermissionError):
+                inspect(worker, archive.root, {**query, 'subject_id': self.grade + 123})
+
             self.assertEqual(overview['coverage'], 'measured')
             host, packets = overview['streams']
             self.assertEqual((host['records'], host['reporting_sources']), ('1', 1))
@@ -173,6 +240,12 @@ class PlatformAdministrationTests(unittest.TestCase):
             self.assertFalse(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
             self.repo.scalar('web_manage_research_grant', self.admin, self.user_id,
                              self.template, 'training_operator', True)
+            self.repo.scalar('web_manage_research_grant', self.admin, self.user_id,
+                             self.template, 'viewer', False)
+            with self.assertRaises(PermissionError):
+                inspect(worker, archive.root, query)
+            self.repo.scalar('web_manage_research_grant', self.admin, self.user_id,
+                             self.template, 'viewer', True)
             self.assertFalse(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
             self.sql("UPDATE challenges SET lifecycle_state='EXPIRED' WHERE id=%s", (self.instance,))
             self.assertIsNone(host_scope(worker, machine, '017', start))
@@ -181,10 +254,11 @@ class PlatformAdministrationTests(unittest.TestCase):
             self.sql("""UPDATE research_attempts SET started_at=started_at-INTERVAL '20 minutes',
                 ended_at=started_at-INTERVAL '16 minutes' WHERE attempt_id=%s""", (self.grade,))
             self.assertTrue(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
-            from heist.monitoring.research_export import export
+            from heist.api.public import create_app
             import io
             import json
             import subprocess
+            import sys
             import tarfile
             with worker, worker.cursor() as cursor:
                 cursor.execute('RESET ROLE')
@@ -193,11 +267,53 @@ class PlatformAdministrationTests(unittest.TestCase):
                     api.research_begin_export(BIGINT,BIGINT)
                     TO {}''').format(sql.Identifier(self.observer_role)))
                 cursor.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(self.observer_role)))
-            with tempfile.TemporaryFile() as output:
-                export(worker, archive.root, {'actor_id': self.user_id, 'attempt_id': self.grade}, output)
-                output.seek(0)
-                self.assertEqual(output.readline(), b'OK\n')
-                tar = subprocess.check_output(['zstd', '-qdc'], input=output.read())
+
+            def archive_process(config, alias):
+                self.assertEqual(alias, 'heist-research-export')
+                script = """
+from contextlib import closing
+import json
+from pathlib import Path
+import os
+import sys
+import psycopg2
+from psycopg2 import sql
+from heist.monitoring.research_export import export
+with closing(psycopg2.connect(**json.loads(os.environ['HEIST_TEST_EXPORT_DB']))) as db:
+    with db.cursor() as cursor:
+        cursor.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(sys.argv[2])))
+    db.commit()
+    export(db, Path(sys.argv[1]), json.load(sys.stdin), sys.stdout.buffer)
+"""
+                return subprocess.Popen(
+                    [sys.executable, '-c', script, str(archive.root), self.observer_role],
+                    env={**os.environ, 'HEIST_TEST_EXPORT_DB': json.dumps(self.settings)},
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                )
+
+            app = create_app({'TESTING': True, 'WEB_SESSION_SECRET': 'a'*64,
+                              'RESEARCH_CATALOG_ENABLED': True,
+                              'RESEARCH_EXPORT_SSH_CONFIG': '/fixture/ssh_config'},
+                             repository_factory=lambda: database.Repository(
+                                 lambda: self.psycopg2.connect(**self.api_settings)), clock=lambda: self.now)
+            client = app.test_client()
+            path = f'https://localhost/api/research/attempts/{self.grade}/export'
+            self.assertEqual(client.head(path).status_code, 401)
+            csrf = client.get('https://localhost/api/session').json['data']['csrf_token']
+            logged_in = client.post('https://localhost/api/login', headers={'X-CSRF-Token': csrf},
+                                    json={'username': self.username, 'password': 'legacy-password'})
+            self.assertEqual(logged_in.status_code, 200, logged_in.json)
+            with patch('heist.api.public.research_download.storage_command', side_effect=archive_process) as transport:
+                self.assertEqual(client.head(path, headers={'Sec-Fetch-Site': 'cross-site'}).status_code, 403)
+                transport.assert_not_called()
+                self.assertEqual(client.head(path).status_code, 204)
+                self.assertEqual(self.sql('SELECT actor_id FROM research_export_audit WHERE attempt_id=%s',
+                                          (self.grade,)), [])
+                with client.get(path, buffered=True) as response:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.mimetype, 'application/zstd')
+                    self.assertIn(f'heist-attempt-{self.grade}.tar.zst', response.headers['Content-Disposition'])
+                    tar = subprocess.check_output(['zstd', '-qdc'], input=response.data)
             with tarfile.open(fileobj=io.BytesIO(tar), mode='r:') as result_tar:
                 chunk = result['chunk_id']
                 self.assertEqual(result_tar.extractfile(chunk + '/payload.jsonl').read(), payload)
@@ -209,6 +325,8 @@ class PlatformAdministrationTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 receive(worker, archive, frame(manifest, payload), enabled=True)
             self.assertFalse(self.repo.scalar('research_export_authorized', self.user_id, self.grade))
+            with self.assertRaises(PermissionError):
+                inspect(worker, archive.root, query)
             self.assertEqual(self.repo.call('web_research_recording_overview', self.user_id,
                                            self.grade, one=True)['streams'], [])
 

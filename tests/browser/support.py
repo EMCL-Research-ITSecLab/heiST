@@ -89,6 +89,28 @@ class BrowserFixture(unittest.TestCase):
                 'networks':[10,11],'guest_changes_lost':query.get('action',[''])[0] in ('rebuild','remove'),'grades_preserved':True}})
         if request.method in ('POST','PUT','PATCH','DELETE'):
             self.mutations.append((endpoint, request.post_data or '', request.headers))
+            if endpoint == 'admin/settings/registration':
+                change = json.loads(request.post_data)
+                response = self.responses[endpoint]
+                response['data'].update(enabled=change['enabled'],revision=change['revision']+1,
+                                        changed_at='2026-11-01T10:05:00Z')
+                return route.fulfill(json=response)
+            if endpoint.startswith('admin/pools/'):
+                change = json.loads(request.post_data)
+                response = self.responses[endpoint]
+                response['data'].update(pool_size=change['size'],pool_override=change['enabled'],
+                                        pool_revision=change['expected_revision']+1)
+                return route.fulfill(json=response)
+            if endpoint == 'admin/research/collection':
+                change = json.loads(request.post_data)
+                response = self.responses[endpoint]
+                for stream in response['data']['streams']:
+                    if stream['kind'] == change['kind']:
+                        if stream['revision'] != change['revision']:
+                            return route.fulfill(status=409,json={'success':False,'message':'Collection settings changed.'})
+                        stream.update(enabled=change['enabled'],revision=change['revision']+1,
+                                      changed_at='2026-11-01T10:05:00Z')
+                return route.fulfill(json=response)
             if endpoint == 'admin/research/retention/preview':
                 return route.fulfill(json={'success':True,'data':{'affected':1,'sample':['91'],'fingerprint':'b'*64}})
             if endpoint == 'admin/research/retention':

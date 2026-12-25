@@ -32,7 +32,7 @@ class LayoutTests(BrowserFixture):
                         self.password_change=path=='/reset-password'
                         self.settled(path)
                         # Theme is applied by the app on a full document load.
-                        self.page.evaluate("(theme) => document.documentElement.dataset.theme = theme", theme)
+                        self.page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; document.documentElement.classList.toggle('dark', theme === 'dark'); }", theme)
                         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
                         self.assertEqual(self.page.get_by_role('main').get_by_role('heading', level=1).count(), 1)
                         self.assertEqual(self.page.locator('main [role=alert]').count(), 0)
@@ -80,13 +80,36 @@ class LayoutTests(BrowserFixture):
         self.assertEqual(self.page.locator('tbody tr').count(), 1)
         self.assertIn('Packet Trail', self.page.locator('tbody').inner_text())
 
+    def test_shadcn_artifact_filters_combine_without_interrupting_search(self):
+        artifacts = self.responses['admin/artifacts']['data']['ovas']
+        artifacts[0]['id'] = 1
+        artifacts.append({'id':2,'filename':'identity-workstation.ova','size':1024,'guest_os':'windows'})
+        self.settled('/upload-diskfile')
+        search = self.page.get_by_label('Search table', exact=True)
+        self.assertEqual(search.get_attribute('data-slot'), 'input')
+        search.press_sequentially('identity')
+        self.assertEqual(search.input_value(), 'identity')
+        self.assertTrue(search.evaluate('(element) => element === document.activeElement'))
+        self.page.get_by_text('identity-portal.ova', exact=True).wait_for()
+        self.page.get_by_text('identity-workstation.ova', exact=True).wait_for()
+
+        column = self.page.get_by_label('Filter by', exact=True)
+        self.assertEqual(column.get_attribute('data-slot'), 'native-select')
+        column.select_option('os')
+        self.page.get_by_label('Value', exact=True).select_option('windows')
+        self.assertEqual(self.page.get_by_text('identity-portal.ova', exact=True).count(), 0)
+        self.page.get_by_text('identity-workstation.ova', exact=True).wait_for()
+        self.page.get_by_role('button', name='Clear table filters', exact=True).click()
+        self.assertEqual(search.input_value(), '')
+        self.page.get_by_text('identity-portal.ova', exact=True).wait_for()
+
     def test_delete_dialog_can_be_cancelled_by_keyboard_without_a_mutation(self):
         self.settled('/manage-ctf')
         row = self.page.get_by_role('row').filter(has_text='The Glass Directory')
         actions = row.get_by_role('gridcell').last
         actions.focus()
         delete = actions.get_by_role('button', name='Delete', exact=True)
-        for _ in range(actions.get_by_role('button').count() + 1):
+        for _ in range(actions.get_by_role('button').count() + actions.get_by_role('link').count() + 1):
             if delete.evaluate('(el) => el === document.activeElement'):
                 break
             self.page.keyboard.press('Tab')
@@ -120,7 +143,7 @@ class LayoutTests(BrowserFixture):
     def test_enabled_buttons_have_readable_text_in_light_and_dark_themes(self):
         self.settled('/manage-ctf')
         for theme in ('light', 'dark'):
-            self.page.evaluate('(theme) => document.documentElement.dataset.theme = theme', theme)
+            self.page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; document.documentElement.classList.toggle('dark', theme === 'dark'); }", theme)
             self.page.evaluate('() => Promise.allSettled(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished))')
             failures = self.page.evaluate(r"""() => {
               const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
@@ -130,17 +153,22 @@ class LayoutTests(BrowserFixture):
                 ctx.fillRect(0, 0, 1, 1);
                 return [...ctx.getImageData(0, 0, 1, 1).data];
               };
-              const luminance = value => rgb(value).slice(0, 3).map(n => {
+              const blend = (color, background) => color.slice(0, 3).map(
+                (channel, i) => (channel * color[3] + background[i] * (255 - color[3])) / 255,
+              );
+              const luminance = value => value.map(n => {
                 n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
               }).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
               return [...document.querySelectorAll('main button:not(:disabled), main .button')].filter(el => el.getClientRects().length).flatMap(el => {
-                let parent = el, background;
-                while (parent) {
-                  background = getComputedStyle(parent).backgroundColor;
-                  if (rgb(background)[3] > 0) break;
-                  parent = parent.parentElement;
+                const layers = [];
+                for (let parent = el; parent; parent = parent.parentElement) {
+                  const background = rgb(getComputedStyle(parent).backgroundColor);
+                  if (background[3] > 0) layers.push(background);
+                  if (background[3] === 255) break;
                 }
-                const foreground = luminance(getComputedStyle(el).color), back = luminance(background);
+                const background = layers.reverse().reduce((back, color) => blend(color, back), [255, 255, 255]);
+                const foreground = luminance(blend(rgb(getComputedStyle(el).color), background));
+                const back = luminance(background);
                 const ratio = (Math.max(foreground, back) + .05) / (Math.min(foreground, back) + .05);
                 return ratio >= 4.5 ? [] : [{text: el.textContent.trim(), ratio}];
               });
@@ -178,7 +206,7 @@ class LayoutTests(BrowserFixture):
         self.page.get_by_label('Password',exact=True).fill('test-password-long')
         self.page.get_by_label('Confirm password').fill('test-password-long')
         self.page.get_by_label('Lecture code').fill('lecture-fixture')
-        acceptance=self.page.locator('input[name=accept_legal]')
+        acceptance=consent.get_by_role('checkbox')
         self.assertFalse(acceptance.is_checked())
         self.page.get_by_role('button',name='Create account',exact=True).click()
         self.assertFalse(any(endpoint=='signup' for endpoint,_,_ in self.mutations))
@@ -292,7 +320,9 @@ class LayoutTests(BrowserFixture):
         self.settled('/manage-instances')
         self.assertTrue(self.page.get_by_role('row').filter(has_text='102').get_by_role('button',name='Remove',exact=True).is_enabled())
         active=self.page.get_by_role('row').filter(has_text='student01')
-        active.get_by_role('button',name='Inspect',exact=True).click()
+        active.get_by_role('link',name='Inspect',exact=True).click()
+        self.page.wait_for_url('**/manage-instances/101')
+        self.page.get_by_role('link',name='Operations',exact=True).last.click()
         self.page.get_by_role('heading',name='Latest operation',exact=True).wait_for()
         details=self.page.get_by_role('region',name='Latest instance operation').locator('.diagnostic-grid')
         self.assertIn('user',details.inner_text())
@@ -300,6 +330,7 @@ class LayoutTests(BrowserFixture):
         self.responses['admin/instances/101']['data']['operation']={'state':'UNAVAILABLE','scope':'instance','resource':101}
         self.page.get_by_role('button',name='Refresh details',exact=True).click()
         details.get_by_text('UNAVAILABLE',exact=True).wait_for()
+        self.page.get_by_role('navigation', name='Breadcrumb').get_by_role('link', name='Running challenges').click()
         active.get_by_role('button',name='Rebuild',exact=True).click()
         self.assertIn('All guest changes are lost',self.page.get_by_role('dialog').inner_text())
         self.page.get_by_role('button',name='Rebuild',exact=True).last.click()
@@ -344,7 +375,7 @@ class LayoutTests(BrowserFixture):
         self.settled('/dashboard')
         self.page.get_by_text('Monitoring checks failed', exact=True).wait_for()
         self.assertEqual(self.page.get_by_role('link', name='Open diagnostics').get_attribute('href'),
-                         '/operations?tab=health')
+                         '/monitoring')
         self.responses['admin/operations']['data']['monitoring']['status'] = 'stale'
         self.settled('/dashboard')
         self.page.get_by_text('Monitoring evidence unavailable', exact=True).wait_for()

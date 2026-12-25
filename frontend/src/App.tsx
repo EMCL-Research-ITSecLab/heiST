@@ -1,4 +1,4 @@
-import { Button } from './components/shadcn/primitives/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { LanguageProvider, useI18n } from './lib/i18n.tsx';
 import { lazy, Suspense, useEffect } from 'react';
 import { AppShell } from './components/AppShell.tsx';
@@ -13,11 +13,6 @@ import { SessionProvider, useSession } from './lib/state.tsx';
 const Dashboard = lazy(() =>
   import('./features/dashboard/DashboardPage.tsx').then(({ Dashboard }) => ({
     default: Dashboard,
-  })),
-);
-const ManageUsers = lazy(() =>
-  import('./features/administration/UserManagementPage.tsx').then((module) => ({
-    default: module.ManageUsers,
   })),
 );
 const ManageInstances = lazy(() =>
@@ -45,6 +40,13 @@ const ManageChallenges = lazy(() =>
     default: module.ManageChallenges,
   })),
 );
+const ChallengeAdministration = lazy(() =>
+  import('./features/administration/ChallengeManagementPage').then(
+    ({ ChallengeAdministrationPage }) => ({
+      default: ChallengeAdministrationPage,
+    }),
+  ),
+);
 const Challenge = lazy(() =>
   import('./features/challenges/ChallengePage.tsx').then((module) => ({
     default: module.Challenge,
@@ -55,9 +57,40 @@ const Operations = lazy(() =>
     default: Operations,
   })),
 );
+const Monitoring = lazy(() =>
+  import('./features/monitoring/MonitoringPage.tsx').then(({ MonitoringPage }) => ({
+    default: MonitoringPage,
+  })),
+);
+const MonitoringOverview = lazy(() =>
+  import('./features/monitoring/MonitoringPage.tsx').then(({ MonitoringOverview }) => ({
+    default: MonitoringOverview,
+  })),
+);
+const HostActivity = lazy(() =>
+  import('./features/monitoring/HostActivityPage').then(({ HostActivityPage }) => ({
+    default: HostActivityPage,
+  })),
+);
 const ResearchAttempts = lazy(() =>
   import('./features/administration/ResearchAttemptsPage.tsx').then(({ ResearchAttempts }) => ({
     default: ResearchAttempts,
+  })),
+);
+
+const InstanceDetails = lazy(() =>
+  import('./features/administration/InstanceDetailsPanel').then(({ InstanceDetailsPage }) => ({
+    default: InstanceDetailsPage,
+  })),
+);
+const ResearchAttempt = lazy(() =>
+  import('./features/administration/ResearchAttemptsPage').then(({ ResearchAttemptPage }) => ({
+    default: ResearchAttemptPage,
+  })),
+);
+const AdminSettings = lazy(() =>
+  import('./features/administration/AdminSettingsPage').then(({ AdminSettingsPage }) => ({
+    default: AdminSettingsPage,
   })),
 );
 
@@ -77,13 +110,27 @@ export const routes = [
   ['/profile_public', 'student'],
   ['/reset-password', 'student'],
   ['/activity', 'student'],
-  ['/research-attempts', 'student'],
+  ['/research-attempts', 'research'],
+  ['/research-attempts/:id', 'research'],
+  ['/research-attempts/:id/monitoring', 'research'],
+  ['/research-attempts/settings', 'admin'],
+  ['/monitoring', 'admin'],
+  ['/monitoring/host-activity', 'admin'],
   ['/badges', 'student'],
   ['/announcements', 'student'],
   ['/create-ctf', 'admin'],
   ['/manage-ctf', 'admin'],
+  ['/manage-ctf/:id', 'admin'],
+  ['/settings', 'admin'],
+  ['/settings/access', 'admin'],
+  ['/settings/research', 'admin'],
+  ['/settings/pools', 'admin'],
+  ['/settings/platform', 'admin'],
   ['/manage-users', 'admin'],
   ['/manage-instances', 'admin'],
+  ['/manage-instances/:id', 'admin'],
+  ['/manage-instances/:id/monitoring', 'admin'],
+  ['/manage-instances/:id/monitoring/host-activity', 'admin'],
   ['/upload-diskfile', 'admin'],
   ['/manage-announcements', 'admin'],
   ['/operations', 'admin'],
@@ -114,7 +161,24 @@ function RouteContent() {
   } catch {
     publicProfile = undefined;
   }
-  const route = routes.find(([p]) => p === path || (p === '/profile/:username' && publicProfile));
+  const subject = path.match(
+    /^\/(manage-instances|research-attempts)\/([1-9][0-9]{0,18})(\/monitoring(?:\/host-activity)?)?$/,
+  );
+  const challengeId = path.match(/^\/manage-ctf\/([1-9][0-9]{0,18})$/)?.[1];
+  const routePath = subject
+    ? '/' + subject[1] + '/:id' + (subject[3] ?? '')
+    : challengeId
+      ? '/manage-ctf/:id'
+      : path;
+  const query = new URLSearchParams(location.split('?')[1]);
+  const route = routes.find(
+    ([p]) => p === routePath || (p === '/profile/:username' && publicProfile),
+  );
+  const legacyResearchMonitoring =
+    path === '/monitoring' &&
+    !query.has('instance') &&
+    /^[1-9][0-9]{0,18}$/.test(query.get('attempt') ?? '');
+  const access = legacyResearchMonitoring ? 'research' : route?.[1];
   if (path === '/impressum' || path === '/privacy-policy' || path === '/terms-of-service')
     return (
       <LegalPage kind={path.slice(1) as 'impressum' | 'privacy-policy' | 'terms-of-service'} />
@@ -136,21 +200,22 @@ function RouteContent() {
     );
   if (session.user?.passwordChange && path !== '/reset-password')
     return <Redirect to="/reset-password" />;
-  if (route && route[1] !== 'public' && !session.user)
+  if (access && access !== 'public' && !session.user)
     return <Redirect to={'/login?next=' + encodeURIComponent(location)} />;
-  if (route?.[1] === 'admin' && !session.user?.admin)
+  if (access === 'research' && !session.user?.researchAccess) return <Redirect to="/dashboard" />;
+  if (access === 'admin' && !session.user?.admin)
     return (
       <div className="empty">
         <p className="eyebrow">{t('routing.administration')}</p>
         <h1>{t('routing.administratorAccessRequired')}</h1>
         <p>{t('auth.administratorAccessDenied')}</p>
-        <Link className="button" href="/dashboard">
+        <Link className={buttonVariants()} href="/dashboard">
           {t('routing.dashboard')}
         </Link>
       </div>
     );
   if (publicProfile) return <Profile key={path} username={publicProfile} />;
-  switch (path) {
+  switch (routePath) {
     case '/':
     case '/landing':
       return <Landing />;
@@ -175,8 +240,17 @@ function RouteContent() {
     case '/announcements':
     case '/badges':
       return <Feed key={path} kind={path.slice(1) as 'activity' | 'announcements' | 'badges'} />;
-    case '/manage-ctf':
+    case '/manage-ctf': {
+      const edit = query.get('edit');
+      const history = query.get('exercise');
+      const id = edit ?? history;
+      if (id && /^[1-9][0-9]{0,18}$/.test(id)) {
+        return <Redirect to={'/manage-ctf/' + id + '?view=' + (edit ? 'edit' : 'history')} />;
+      }
       return <ManageChallenges />;
+    }
+    case '/manage-ctf/:id':
+      return <ChallengeAdministration key={path} identifier={challengeId!} />;
     case '/create-ctf':
       return <CreateChallenge />;
     case '/upload-diskfile':
@@ -184,20 +258,71 @@ function RouteContent() {
     case '/manage-announcements':
       return <ManageAnnouncements />;
     case '/manage-users':
-      return <ManageUsers />;
-    case '/manage-instances':
-      return <ManageInstances />;
+      return <Redirect to="/settings/access" />;
+    case '/settings':
+    case '/settings/access':
+    case '/settings/research':
+    case '/settings/pools':
+    case '/settings/platform':
+      return <AdminSettings />;
+    case '/manage-instances': {
+      const instance = query.get('instance');
+      return instance && /^[1-9][0-9]{0,18}$/.test(instance) ? (
+        <Redirect to={'/manage-instances/' + instance} />
+      ) : (
+        <ManageInstances />
+      );
+    }
+    case '/manage-instances/:id':
+      return <InstanceDetails key={path} instance={subject![2]} />;
+    case '/monitoring/host-activity':
+      return <HostActivity />;
+    case '/manage-instances/:id/monitoring/host-activity':
+      return <HostActivity key={path} instanceId={subject![2]} />;
+    case '/manage-instances/:id/monitoring':
+      if (query.get('view') === 'live-host') {
+        return <Redirect to={path + '/host-activity'} />;
+      }
+      return <Monitoring key={path} subject={subject![2]} live />;
+    case '/research-attempts/:id/monitoring':
+      return (
+        <Monitoring key={path} subject={subject![2]} live={subject![1] === 'manage-instances'} />
+      );
+    case '/monitoring': {
+      const instance = query.get('instance');
+      const attempt = query.get('attempt');
+      const id = instance ?? attempt ?? '';
+      if ((!instance || !attempt) && /^[1-9][0-9]{0,18}$/.test(id)) {
+        const base = instance ? '/manage-instances/' : '/research-attempts/';
+        return <Redirect to={base + id + '/monitoring?view=packets'} />;
+      }
+      return session.user?.admin ? <MonitoringOverview /> : <Redirect to="/dashboard" />;
+    }
     case '/research-attempts':
       return <ResearchAttempts />;
+    case '/research-attempts/:id':
+      return <ResearchAttempt key={path} attempt={subject![2]} />;
+    case '/research-attempts/settings':
+      return (
+        <Redirect
+          to={
+            query.get('view') === 'access'
+              ? '/settings/access?view=research'
+              : query.get('view') === 'retention'
+                ? '/settings/research?view=retention'
+                : '/settings/research'
+          }
+        />
+      );
     case '/operations':
-      return <Operations />;
+      return query.get('tab') === 'health' ? <Redirect to="/monitoring" /> : <Operations />;
     default:
       return (
         <div className="empty">
           <p className="eyebrow">404</p>
           <h1>{t('routing.pageNotFound')}</h1>
           <p>{t('routing.thisPageDoesNotExist')}</p>
-          <Link className="button" href="/explore">
+          <Link className={buttonVariants()} href="/explore">
             {t('navigation.challenges')}
           </Link>
         </div>

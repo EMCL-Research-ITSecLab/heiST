@@ -1,4 +1,4 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useState, type FormEvent } from 'react';
 import { Card, Field, Notice, ResourceState, Select } from '../../components/ui.tsx';
@@ -114,7 +114,9 @@ export function GradingPanel() {
               minLength={10}
               maxLength={500}
             />
-            <Button disabled={!challenge || action.busy}>{t('grading.submitForStudent')}</Button>
+            <Button type="submit" disabled={!challenge || action.busy}>
+              {t('grading.submitForStudent')}
+            </Button>
           </form>
         </Card>
       </ResourceState>

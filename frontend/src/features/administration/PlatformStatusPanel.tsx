@@ -1,12 +1,11 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { Badge, Card, ResourceState } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth } from '../../lib/data.ts';
 import { useResource } from '../../lib/state.tsx';
 import { MonitoringPanel } from './MonitoringPanel.tsx';
-import { ActivityPanel } from './ActivityPanel.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
-import { DataTable } from '../../components/shadcn/DataTable.tsx';
+import { DataTable } from '../../components/DataTable.tsx';
 
 const lifecycleStates = ['PROVISIONING', 'READY', 'ASSIGNED', 'ACTIVE', 'EXPIRED', 'TERMINATING'];
 function tone(state: string) {
@@ -141,7 +140,6 @@ export function PlatformStatusPanel() {
           </section>
         </div>
         <MonitoringPanel value={data.monitoring} />
-        <ActivityPanel />
         {services.controls}
         <DataTable
           label={t('platform.platformServices')}

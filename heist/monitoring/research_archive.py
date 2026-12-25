@@ -135,7 +135,7 @@ class ResearchArchive:
             raise PermissionError(reason)
 
     def receive(self, manifest, stream, *, preferences, verify_payload, enabled=False, clock=None,
-                wire_zstd=False, commit_receipt=None):
+                wire_zstd=False, commit_receipt=None, reverify_existing=False):
         """Check authority, size, checksum and format before publishing a chunk.
 
         `verify_payload(path, kind)` must independently parse the closed file.
@@ -179,6 +179,13 @@ class ResearchArchive:
                 if wire_zstd:
                     for _ in _wire_chunks(stream, wire_limit):
                         pass
+                if reverify_existing:
+                    with tempfile.TemporaryDirectory(prefix='.pending-', dir=self.attempts) as pending:
+                        raw = Path(pending) / f'payload.{KINDS[kind]}'
+                        existing = destination / f'payload.{KINDS[kind]}.zst'
+                        if _decode_zstd(existing, raw, size) != digest:
+                            raise ValueError('Stored recording checksum differs')
+                        verify_payload(raw, kind)
                 if commit_receipt is not None:
                     if not commit_receipt(chunk_id):
                         raise PermissionError('recording_authorization_changed')

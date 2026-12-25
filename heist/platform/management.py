@@ -77,9 +77,15 @@ def host_capacity(*,run=subprocess.run):
 
 
 def research_delivery(cursor):
-    cursor.execute("SELECT to_regclass('public.research_chunks') IS NOT NULL AS installed")
-    if not cursor.fetchone()['installed']:
+    cursor.execute('''SELECT to_regclass('public.research_readable_chunks') IS NOT NULL AS installed,
+                              to_regclass('public.research_collection_policy') IS NOT NULL AS policy_installed''')
+    schema = cursor.fetchone()
+    if not schema['installed']:
         return {'capture_status': 'unavailable', 'streams': []}
+    policies = {}
+    if schema['policy_installed']:
+        cursor.execute('SELECT kind,enabled,changed_at FROM public.research_collection_policy')
+        policies = {row['kind']: row for row in cursor.fetchall()}
     cursor.execute("""WITH active_sources AS (
           SELECT s.attempt_id,s.kind,s.source_id
           FROM public.research_capture_sources s
@@ -89,13 +95,25 @@ def research_delivery(cursor):
           WHERE a.ended_at IS NULL AND NOT p.opted_out AND p.revision=i.preference_revision
         )
         SELECT kind, count(*) AS assigned_sources, count(*) FILTER (WHERE EXISTS (
-          SELECT 1 FROM public.research_chunks c
+          SELECT 1 FROM public.research_readable_chunks c
           WHERE c.attempt_id=s.attempt_id AND c.kind=s.kind AND c.source_id=s.source_id
             AND c.ended_at>=statement_timestamp()-INTERVAL '5 minutes'
+            AND c.started_at>=COALESCE(
+                CASE WHEN s.kind='packets' THEN %s::timestamptz ELSE %s::timestamptz END,
+                '-infinity'::timestamptz)
         )) AS reporting_sources
-        FROM active_sources s GROUP BY kind ORDER BY kind""")
+        FROM active_sources s GROUP BY kind ORDER BY kind""",
+                   tuple(policies.get(kind, {}).get('changed_at') for kind in ('packets', 'host-events')))
     streams = [dict(value) for value in cursor.fetchall()]
-    if not streams:
+    for stream in streams:
+        policy = policies.get(stream['kind'])
+        if policy:
+            stream['collection_enabled'] = policy['enabled']
+            if not policy['enabled']:
+                stream['reporting_sources'] = 0
+    if policies and not any(policy['enabled'] for policy in policies.values()):
+        status = 'paused'
+    elif not streams:
         status = 'idle'
     elif any(stream['reporting_sources'] for stream in streams):
         status = 'receiving'

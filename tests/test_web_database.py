@@ -80,6 +80,10 @@ class WebDatabaseTests(unittest.TestCase):
                     cursor.execute((root/'releases/migrations/0023_research_collection.sql').read_text())
                     cursor.execute((root/'releases/migrations/0024_dashboard_running_assignment.sql').read_text())
                     cursor.execute((root/'releases/migrations/0025_research_host_enrollment.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0026_research_inspection_pages.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0027_internal_research_packets.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0028_research_collection_policy.sql').read_text())
+                    cursor.execute((root/'releases/migrations/0029_admin_registration_policy.sql').read_text())
                     cursor.execute("INSERT INTO public.vpn_static_ips(vpn_static_ip) SELECT ('10.64.0.'||n)::inet FROM generate_series(2,250) n ON CONFLICT DO NOTHING")
             cls.api_settings = {**cls.settings, 'user': cls.role, 'password': cls.password}
         except BaseException:

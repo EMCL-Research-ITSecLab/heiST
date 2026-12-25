@@ -1,4 +1,23 @@
-import { Badge as ShadcnBadge } from './shadcn/primitives/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Card as ShadcnCard,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Empty as ShadcnEmpty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { TablePagination } from './TablePagination';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge as ShadcnBadge } from '@/components/ui/badge';
 import { useI18n } from '../lib/i18n.tsx';
 import {
   useEffect,
@@ -9,9 +28,9 @@ import {
 } from 'react';
 import { date, image, number, text, type Row } from '../lib/data.ts';
 import { Link } from '../lib/router.tsx';
-import { Button } from './shadcn/primitives/button';
-import { FieldFrame } from './shadcn/Controls.tsx';
-import { DialogSurface } from './shadcn/DialogSurface.tsx';
+import { Button } from '@/components/ui/button';
+import { FieldFrame } from './Controls.tsx';
+import { DialogSurface } from './DialogSurface.tsx';
 export function PageTitle({
   eyebrow,
   title,
@@ -30,7 +49,7 @@ export function PageTitle({
   return (
     <header className="page-title">
       <div>
-        <p className="eyebrow">{eyebrow ?? t('common.yourWorkspace')}</p>
+        {eyebrow !== '' && <p className="eyebrow">{eyebrow ?? t('common.yourWorkspace')}</p>}
         <h1>{title}</h1>
         {description && <p className="lede">{description}</p>}
       </div>
@@ -43,20 +62,14 @@ export function Notice({ error, message }: { error?: string; message?: string })
   return (
     <>
       {error && (
-        <div className="notice error" role="alert">
-          <span className="notice-mark" aria-hidden="true">
-            !
-          </span>
-          <span>{notice(error)}</span>
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{notice(error)}</AlertDescription>
+        </Alert>
       )}
       {message && (
-        <div className="notice success" role="status">
-          <span className="notice-mark" aria-hidden="true">
-            ✓
-          </span>
-          <span>{notice(message)}</span>
-        </div>
+        <Alert role="status">
+          <AlertDescription>{notice(message)}</AlertDescription>
+        </Alert>
       )}
     </>
   );
@@ -76,7 +89,7 @@ export function ResourceState({
   if (loading)
     return (
       <div className="loading" role="status">
-        <span className="spinner" aria-hidden="true" />
+        <Spinner aria-hidden="true" />
         {t('common.loadingYourWorkspace')}
       </div>
     );
@@ -100,13 +113,14 @@ export function Empty({
   children?: ReactNode;
 }) {
   return (
-    <div className="empty">
-      <span className="empty-icon" aria-hidden="true">
-        ◇
-      </span>
-      <h2>{title}</h2>
-      {children && <p>{children}</p>}
-    </div>
+    <ShadcnEmpty>
+      <EmptyHeader>
+        <EmptyTitle>
+          <h2>{title}</h2>
+        </EmptyTitle>
+        {children && <EmptyDescription>{children}</EmptyDescription>}
+      </EmptyHeader>
+    </ShadcnEmpty>
   );
 }
 export function Card({
@@ -121,15 +135,17 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`card ${className}`}>
+    <ShadcnCard className={`mb-5 min-w-0 ${className}`}>
       {title && (
-        <div className="card-heading">
-          <h2>{title}</h2>
-          {action}
-        </div>
+        <CardHeader>
+          <CardTitle>
+            <h2>{title}</h2>
+          </CardTitle>
+          {action && <CardAction>{action}</CardAction>}
+        </CardHeader>
       )}
-      {children}
-    </section>
+      <CardContent className="min-w-0">{children}</CardContent>
+    </ShadcnCard>
   );
 }
 export function Stat({ label, value, detail }: { label: string; value: unknown; detail?: string }) {
@@ -166,7 +182,7 @@ export function Field({
 }) {
   return (
     <FieldFrame label={label} required={props.required}>
-      {(id) => <input {...props} aria-labelledby={id} />}
+      {(id, labelId) => <Input {...props} id={id} aria-labelledby={labelId} />}
     </FieldFrame>
   );
 }
@@ -178,34 +194,32 @@ export function Area({
 }) {
   return (
     <FieldFrame label={label} required={props.required}>
-      {(id) => <textarea rows={4} {...props} aria-labelledby={id} />}
+      {(id, labelId) => <Textarea rows={4} {...props} id={id} aria-labelledby={labelId} />}
     </FieldFrame>
   );
 }
 export function Select({
   label,
   options,
-  size,
-  className,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & {
+}: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & {
   label: string;
   options: (string | [string, string])[];
 }) {
   const { optionLabel } = useI18n();
   return (
     <FieldFrame label={label} required={props.required}>
-      {(id) => (
-        <select {...props} className={className} size={size} aria-labelledby={id}>
+      {(id, labelId) => (
+        <NativeSelect {...props} id={id} aria-labelledby={labelId}>
           {options.map((option) => {
             const [value, name] = Array.isArray(option) ? option : [option, optionLabel(option)];
             return (
-              <option key={value} value={value}>
+              <NativeSelectOption key={value} value={value}>
                 {name}
-              </option>
+              </NativeSelectOption>
             );
           })}
-        </select>
+        </NativeSelect>
       )}
     </FieldFrame>
   );
@@ -225,65 +239,20 @@ export function Pager({
   previousLabel?: string;
   nextLabel?: string;
 }) {
-  const { t } = useI18n();
   const total = totalPages === undefined ? undefined : Math.max(1, totalPages);
-  const numbers =
-    total === undefined
-      ? []
-      : total <= 5
-        ? Array.from({ length: total }, (_, index) => index + 1)
-        : [...new Set([1, page - 1, page, page + 1, total])]
-            .filter((value) => value >= 1 && value <= total)
-            .sort((a, b) => a - b);
   return (
-    <nav className="pager" aria-label={t('common.pagination')}>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="secondary small"
-        disabled={page <= 1}
-        onClick={() => onPage(page - 1)}
-      >
-        {previousLabel ?? t('common.previous')}
-      </Button>
-      <span className="pager-summary">
-        {t('common.page')} {page}
-        {total !== undefined && ` ${t('common.of')} ${total}`}
-      </span>
-      {numbers.length > 1 && (
-        <div className="pager-numbers">
-          {numbers.map((value, index) => (
-            <span key={value}>
-              {index > 0 && value - numbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="secondary small pager-number"
-                aria-label={`${t('common.page')} ${value}`}
-                aria-current={page === value ? 'page' : undefined}
-                onClick={() => onPage(value)}
-              >
-                {value}
-              </Button>
-            </span>
-          ))}
-        </div>
-      )}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="secondary small"
-        disabled={total === undefined ? !hasNext : page >= total}
-        onClick={() => onPage(page + 1)}
-      >
-        {nextLabel ?? t('common.next')}
-      </Button>
-    </nav>
+    <TablePagination
+      page={page}
+      totalPages={total}
+      onPage={onPage}
+      onPrevious={page > 1 ? () => onPage(page - 1) : undefined}
+      onNext={(total === undefined ? hasNext : page < total) ? () => onPage(page + 1) : undefined}
+      previousLabel={previousLabel}
+      nextLabel={nextLabel}
+    />
   );
 }
+
 export function Confirm({
   title,
   children,

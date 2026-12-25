@@ -1,3 +1,4 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '../lib/i18n.tsx';
 import { useId } from 'react';
 import { Card } from './ui.tsx';
@@ -74,20 +75,22 @@ export function NetworkPreview({
               ))}
             </svg>
           </div>
-          <details>
-            <summary>{t('networks.networkConnections')}</summary>
-            <ul className="topology-connections">
-              {machines.map((vm, i) => (
-                <li key={vm.key}>
-                  <strong>{label(vm.name, `Machine ${i + 1}`)}</strong>:{' '}
-                  {networks
-                    .filter((net) => net.machines.includes(vm.key))
-                    .map((net, j) => label(net.name, `Network ${j + 1}`))
-                    .join(', ') || 'Not connected'}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <Collapsible>
+            <CollapsibleTrigger>{t('networks.networkConnections')}</CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="topology-connections">
+                {machines.map((vm, i) => (
+                  <li key={vm.key}>
+                    <strong>{label(vm.name, `Machine ${i + 1}`)}</strong>:{' '}
+                    {networks
+                      .filter((net) => net.machines.includes(vm.key))
+                      .map((net, j) => label(net.name, `Network ${j + 1}`))
+                      .join(', ') || 'Not connected'}
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
         </>
       )}
     </Card>

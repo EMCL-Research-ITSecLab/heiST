@@ -1,9 +1,11 @@
-import { AccountMenu } from './shadcn/AccountMenu.tsx';
-import { Button } from '../components/shadcn/primitives/button';
+import { Moon, Sun } from 'lucide-react';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { AccountMenu } from './AccountMenu.tsx';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../lib/i18n.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Notice } from './ui.tsx';
-import { NavLink } from './shadcn/NavLink.tsx';
+import { NavLink } from './NavLink.tsx';
 import { post } from '../lib/api.ts';
 import { avatarImage } from '../lib/artwork.ts';
 import { Link, useRouter } from '../lib/router.tsx';
@@ -18,6 +20,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       () => localStorage.getItem('heist-navigation') === 'collapsed',
     ),
     [dark, setDark] = useState(() => localStorage.getItem('heist-theme') !== 'light');
+  const path = router.location.split('?')[0].replace(/\/$/, '') || '/';
+  const authenticationPage = ['/login', '/signup', '/reset-password'].includes(path);
+  const researchLink = ['/research-attempts', 'research.title', '▧'] as const;
   const menu = useRef<HTMLButtonElement>(null);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:850px)').matches);
   useEffect(() => {
@@ -37,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [collapsed]);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('heist-theme', dark ? 'dark' : 'light');
   }, [dark]);
   useEffect(() => {
@@ -65,10 +71,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     ['/manage-ctf', 'navigation.challenges', '▦'],
     ['/create-ctf', 'authoring.create.title', '＋'],
     ['/upload-diskfile', 'navigation.artifacts', '▱'],
-    ['/manage-users', 'navigation.users', '♙'],
     ['/manage-instances', 'navigation.runningChallenges', '▣'],
+    ['/monitoring', 'navigation.monitoring', '⌇'],
     ['/operations', 'navigation.platformStatus', '▤'],
     ['/manage-announcements', 'navigation.communications', '◌'],
+    ['/settings', 'settings.title', '⚙'],
   ] as const;
   const nav = (
     items: readonly (readonly [string, import('../lib/messages/en.ts').MessageKey, string])[],
@@ -79,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         href={href}
         label={t(label)}
         icon={icon}
-        current={router.location.split('?')[0] === href}
+        current={path === href || path.startsWith(href + '/')}
       />
     ));
   return (
@@ -102,11 +109,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label={t('navigation.workspace')}>
           <p className="nav-caption">{t('navigation.workspaceLabel')}</p>
           {nav(session.user ? links : links.filter(([path]) => path === '/explore'))}
-          {session.user?.researchAccess && nav([['/research-attempts', 'research.title', '▧']])}
+          {session.user?.researchAccess && !session.user.admin && nav([researchLink])}
           {session.user?.admin && (
             <>
               <p className="nav-caption">{t('routing.administration')}</p>
               {nav(admin)}
+              {session.user.researchAccess && nav([researchLink])}
             </>
           )}
         </nav>
@@ -137,15 +145,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
 
           <div className="topbar-actions">
-            <select
-              className="language-select"
+            <NativeSelect
+              size="sm"
               aria-label="Language / Sprache"
               value={language}
               onChange={(event) => setLanguage(event.target.value === 'de' ? 'de' : 'en')}
             >
-              <option value="en">English</option>
-              <option value="de">Deutsch</option>
-            </select>
+              <NativeSelectOption value="en">English</NativeSelectOption>
+              <NativeSelectOption value="de">Deutsch</NativeSelectOption>
+            </NativeSelect>
             <Button
               variant="ghost"
               size="sm"
@@ -153,9 +161,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setDark(!dark)}
               aria-label={dark ? t('common.useLightTheme') : t('common.useDarkTheme')}
             >
-              {dark ? '☀' : '☾'}
+              {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             </Button>
-            {session.user ? (
+            {authenticationPage ? null : session.user ? (
               <AccountMenu
                 name={session.user.username}
                 avatar={avatarImage(session.user.avatar)}
@@ -175,9 +183,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <>
                 <Link href="/login">{t('auth.login.title')}</Link>
-                <Link className="button small" href="/signup">
-                  {t('auth.signup.title')}
-                </Link>
+                {session.registrationEnabled && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    nativeButton={false}
+                    render={<Link href="/signup" role="link" />}
+                  >
+                    {t('auth.signup.title')}
+                  </Button>
+                )}
               </>
             )}
           </div>

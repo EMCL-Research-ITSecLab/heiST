@@ -1,10 +1,11 @@
-import { Button } from '../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useState, type ReactNode } from 'react';
-import { Field, Select } from '../components/ui.tsx';
+import { useTable } from '@tanstack/react-table';
+import { TableFilterInput, TableFilterSelect } from '../components/TableFilters';
 import { useI18n } from './i18n.tsx';
-import { selectTableRows, type TableColumn } from './tableView.ts';
+import { sortTableRows, tableFilterOptions, type TableColumn } from './tableView.ts';
 
-export function useTableView<T>(
+export function useTableView<T extends object>(
   source: readonly T[],
   columns: readonly (TableColumn<T> & { render?: (item: T) => ReactNode })[],
   initialSort = '',
@@ -13,21 +14,24 @@ export function useTableView<T>(
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [filterColumn, setFilterColumn] = useState('');
-  const [filterValue, setFilterValue] = useState('');
   const [sort, setSort] = useState({ key: initialSort, descending: false });
   const selected = columns.find((column) => column.key === filterColumn);
+  const table = useTable({
+    ...tableFilterOptions(source, columns),
+    state: { globalFilter: search },
+    onGlobalFilterChange: setSearch,
+  });
+  const selectedColumn = selected ? table.getColumn(filterColumn) : undefined;
   const values = selected
     ? [...new Set(source.map((item) => String(selected.value(item) ?? '')).filter(Boolean))].sort(
         (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }),
       )
     : [];
-  const items = selectTableRows(source, columns, {
-    search,
-    filterColumn,
-    filterValue,
-    sortKey: sort.key,
-    descending: sort.descending,
-  });
+  const items = sortTableRows(
+    table.getRowModel().rows.map((entry) => entry.original),
+    columns,
+    sort,
+  );
   return {
     items,
     columns,
@@ -37,13 +41,13 @@ export function useTableView<T>(
     controls: (
       <div className="filter-bar table-controls">
         {options.search !== false && (
-          <Field
+          <TableFilterInput
             label={t('tables.search')}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => table.setGlobalFilter(event.target.value)}
           />
         )}
-        <Select
+        <TableFilterSelect
           label={t('tables.filterBy')}
           value={filterColumn}
           options={[
@@ -52,29 +56,28 @@ export function useTableView<T>(
           ]}
           onChange={(event) => {
             setFilterColumn(event.target.value);
-            setFilterValue('');
+            table.resetColumnFilters(true);
           }}
         />
         {selected && (
-          <Select
+          <TableFilterSelect
             label={t('tables.value')}
-            value={filterValue}
+            value={String(selectedColumn?.getFilterValue() ?? '')}
             options={[
               ['', t('tables.allValues')] as [string, string],
               ...values.map((value): [string, string] => [value, value]),
             ]}
-            onChange={(event) => setFilterValue(event.target.value)}
+            onChange={(event) => selectedColumn?.setFilterValue(event.target.value)}
           />
         )}
         {(search || filterColumn) && (
           <Button
             type="button"
             variant="outline"
-            className="secondary"
             onClick={() => {
-              setSearch('');
+              table.setGlobalFilter('');
               setFilterColumn('');
-              setFilterValue('');
+              table.resetColumnFilters(true);
             }}
           >
             {t('tables.clear')}

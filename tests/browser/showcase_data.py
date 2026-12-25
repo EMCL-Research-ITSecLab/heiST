@@ -36,6 +36,7 @@ def responses():
           'vms':[{'name':'portal','ova_name':'identity-portal.ova','artifact_id':1,'cores':1,'ram_gb':2},{'name':'directory','ova_name':'identity-directory.ova','artifact_id':2,'cores':2,'ram_gb':2}],
           'subnets':[{'name':'entry','accessible':True,'attached_vms':['portal','directory']},{'name':'internal','accessible':False,'attached_vms':['directory']}],
           'flags':[{'flag':'synthetic-private-value'}],'hints':[]}}),
+        'admin/challenges/4/leaderboard':data({'leaderboard':[{'rank':1,'username':'investigator','points':450}]}),
         'admin/challenges/4/configuration':{'success':True,'data':{'definition':{'name':'The Glass Directory','category':'web','difficulty':'medium','description':'A paused editable exercise.',
           'hint':'Begin with the portal.','solution':'Instructor-only explanation.','isActive':False,
           'vms':[{'id':41,'name':'portal','ova_name':'identity-portal.ova','artifact_id':1,'cores':1,'ram_gb':2,'domain_name':'portal.lab','ad_role':'none'},
@@ -54,16 +55,28 @@ def responses():
             {'attempt_id':'91','instance_id':'99','exercise_id':'4','exercise_name':'The Glass Directory',
              'started_at':'2026-11-01T09:00:00Z','ended_at':'2026-11-01T09:30:00Z','recording':'available','may_delete':True},
         ],'next_before':None}),
-        'research/attempts/91/recording': data({'state':'available','coverage':'measured','may_export':False,'streams':[
+        'research/attempts/91/recording': data({'state':'available','coverage':'measured','may_export':False,'may_inspect':True,'streams':[
             {'kind':'host-events','expected_sources':3,'reporting_sources':2,'chunks':12,'records':'1479','dropped':'0',
              'first_at':'2026-11-01T09:00:15Z','last_at':'2026-11-01T09:29:16Z'},
             {'kind':'packets','expected_sources':2,'reporting_sources':2,'chunks':18,'records':'34218','dropped':'37',
              'first_at':'2026-11-01T09:00:04Z','last_at':'2026-11-01T09:29:50Z'},
         ]}),
+        'admin/settings/registration': data({'enabled':True,'configured':True,'revision':0,'changed_at':None,
+            'legal':{'imprint_url':'https://example.invalid/impressum','privacy_url':'https://example.invalid/privacy',
+                     'terms_url':'https://example.invalid/terms'}}),
+        'admin/research/collection': data({'streams':[
+            {'kind':'packets','enabled':True,'revision':0,'changed_at':None},
+            {'kind':'host-events','enabled':True,'revision':0,'changed_at':None},
+        ], 'inspection_configured':True, 'export_configured':False}),
+        'admin/research/grants': data({'grants':[
+            {'user_id':'2','username':'student01','exercise_id':'4','exercise_name':'The Glass Directory','permission':'viewer'},
+        ], 'has_next':False}),
         'admin/research/retention': data({'days':None,'revision':0}),
         'admin/monitoring/activity': data({'status':'ready','checked_at':'2026-11-01T10:05:00Z',
-            'timeline':[{'at':'2026-11-01T10:04:00Z','commands':1,'processes':1}],
-            'counts':{'commands':1,'processes':1},'coverage':'unverified','has_more':False,'events':[
+            'timeline':[{'at':'2026-11-01T10:02:00Z','commands':2,'processes':1},
+                        {'at':'2026-11-01T10:03:00Z','commands':1,'processes':3},
+                        {'at':'2026-11-01T10:04:00Z','commands':1,'processes':1}],
+            'counts':{'commands':4,'processes':5},'coverage':'unverified','has_more':False,'events':[
                 {'machine_id':100000101,'timestamp':'2026-11-01T10:04:30Z','kind':'command','description':'Bash command received','command':'id','truncated':False},
                 {'machine_id':100000101,'timestamp':'2026-11-01T10:04:20Z','kind':'process','description':'Process created','command':'/usr/bin/hostname','truncated':False}]}),
         'badges': data({'stats':{'earned':4,'total':9},'badges':[{'id':i+1,'name':name,'description':description,'earned':i<4,'icon':['🕸️','🔐','👁️','🕵️','💣','🧩','💉','⚡','👑'][i]} for i,(name,description) in enumerate([('Web Warrior','Solve five web challenges.'),('Crypto Expert','Solve five cryptography challenges.'),('Reverse Engineer','Solve five reverse engineering challenges.'),('Forensic Analyst','Solve five forensic challenges.'),('Binary Buster','Solve five binary exploitation challenges.'),('Puzzle Master','Solve five miscellaneous challenges.'),('First Blood','Be the first to complete a challenge.'),('Speed Runner','Complete a challenge in five minutes.'),('Master Hacker','Earn the other achievements.')])]}),
@@ -107,7 +120,33 @@ def responses():
             {'id':3,'title':'Packet Trail solved','description':'Network forensics · 200 points','created_at':'2026-10-30T14:00:00Z','time_ago':'Friday'},
         ],
     )
+    packet_key, host_key = 'd'*64, 'e'*64
+    captured = '2026-11-01T10:04:30Z'
+    for endpoint in ('admin/instances/101/inspection','research/attempts/91/inspection'):
+        for kind, key in (('packets',packet_key),('host-events',host_key)):
+            result[endpoint+'?kind='+kind] = data({'chunks':[
+                {'chunk_id':key,'source_id':'10','records':'4','started_at':captured},
+            ],'next_before':None})
+        result[endpoint+'/'+packet_key+'?offset=0'] = data({'kind':'packets','next_offset':None,'rows':[
+            {'number':1,'at':captured,'source':'10.128.42.2','destination':'10.128.42.3',
+             'source_port':'53512','destination_port':'53','protocol':'DNS','bytes':107,
+             'interface':'0','layers':'eth:ip:udp:dns','stream':'UDP 0','hop_limit':'64'},
+            {'number':2,'at':'2026-11-01T10:04:31Z','source':'10.128.42.3','destination':'10.128.42.2',
+             'source_port':'53','destination_port':'53512','protocol':'DNS','bytes':210},
+            {'number':3,'at':'2026-11-01T10:04:33Z','source':'10.128.42.2','destination':'10.128.42.3',
+             'source_port':'40210','destination_port':'443','protocol':'TLS','bytes':520},
+            {'number':4,'at':'2026-11-01T10:04:35Z','source':'10.128.42.3','destination':'10.128.42.2',
+             'source_port':'443','destination_port':'40210','protocol':'TLS','bytes':812},
+        ]})
+        result[endpoint+'/'+packet_key+'?offset=0&protocol=dns'] = data({
+            'kind':'packets','next_offset':None,'rows':[
+                row for row in result[endpoint+'/'+packet_key+'?offset=0']['data']['rows'] if row['protocol']=='DNS'
+            ]})
+        result[endpoint+'/'+host_key+'?offset=0'] = data({'kind':'host-events','next_offset':None,'rows':[
+            {'number':1,'at':captured,'kind':'command','summary':'Shell command logged','command':'hostname'},
+            {'number':2,'at':'2026-11-01T10:04:35Z','kind':'process','summary':'Process started','command':'/usr/bin/id'},
+        ]})
     detail=result['admin/instances/101']['data']
-    detail.update(challenge_template_id=4,subnet='10.128.42.0/28',activated_at='2026-11-01T09:05:00Z',expires_at='2026-11-01T11:00:00Z')
+    detail.update(challenge_template_id=4,user_id=2,username='student01',subnet='10.128.42.0/28',activated_at='2026-11-01T09:05:00Z',expires_at='2026-11-01T11:00:00Z')
     for vm in detail['machines']:vm.update(cores=1,ram_gb=2,ad_role='none')
     return result

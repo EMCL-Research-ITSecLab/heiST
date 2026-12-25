@@ -1,6 +1,6 @@
-import { FileField } from '../../components/shadcn/FileField.tsx';
-import { Avatar } from '../../components/shadcn/Avatar.tsx';
-import { Button } from '../../components/shadcn/primitives/button';
+import { FileField } from '../../components/FileField.tsx';
+import { Avatar } from '../../components/Avatar.tsx';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { AchievementIcon } from '../../components/AchievementIcon.tsx';
 import { TrainingPreferencePanel } from './TrainingPreferencePanel.tsx';
@@ -60,32 +60,34 @@ export function Profile({ username }: { username?: string }) {
       />
       <Notice error={action.error} message={action.message} />
       <ResourceState {...resource}>
-        <div className="profile-summary card">
-          <Avatar large src={avatarImage(basic.avatar_url)} />
-          <div>
-            <h2>{text(basic.username)}</h2>
-            <p className="prose">{text(basic.bio, 'Always learning. Always investigating.')}</p>
-            <div className="button-row">
-              {[
-                ['GitHub', basic.github_url],
-                ['Social', basic.twitter_url],
-                ['Website', basic.website_url],
-              ].map(
-                ([label, url]) =>
-                  external(url) && (
-                    <a
-                      key={text(label)}
-                      href={external(url)}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      {text(label)} ↗
-                    </a>
-                  ),
-              )}
+        <Card>
+          <div className="profile-summary">
+            <Avatar large src={avatarImage(basic.avatar_url)} />
+            <div>
+              <h2>{text(basic.username)}</h2>
+              <p className="prose">{text(basic.bio, 'Always learning. Always investigating.')}</p>
+              <div className="button-row">
+                {[
+                  ['GitHub', basic.github_url],
+                  ['Social', basic.twitter_url],
+                  ['Website', basic.website_url],
+                ].map(
+                  ([label, url]) =>
+                    external(url) && (
+                      <a
+                        key={text(label)}
+                        href={external(url)}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        {text(label)} ↗
+                      </a>
+                    ),
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        </Card>
         <div className="stats-grid">
           <Stat label={t('profile.totalPoints')} value={basic.total_points ?? stats.total_points} />
           <Stat
@@ -109,7 +111,9 @@ export function Profile({ username }: { username?: string }) {
                     minLength={3}
                     maxLength={20}
                   />
-                  <Button disabled={action.busy}>{t('profile.saveUsername')}</Button>
+                  <Button type="submit" disabled={action.busy}>
+                    {t('profile.saveUsername')}
+                  </Button>
                 </form>
                 <form onSubmit={(e) => void save(e, 'update_email')}>
                   <Field
@@ -120,7 +124,12 @@ export function Profile({ username }: { username?: string }) {
                     type="email"
                     required
                   />
-                  <Button variant="outline" className="secondary" disabled={action.busy}>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="secondary"
+                    disabled={action.busy}
+                  >
                     {t('profile.saveEmail')}
                   </Button>
                 </form>
@@ -132,7 +141,12 @@ export function Profile({ username }: { username?: string }) {
                     defaultValue={text(basic.full_name)}
                     maxLength={30}
                   />
-                  <Button variant="outline" className="secondary" disabled={action.busy}>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="secondary"
+                    disabled={action.busy}
+                  >
                     {t('profile.saveName')}
                   </Button>
                 </form>
@@ -144,7 +158,12 @@ export function Profile({ username }: { username?: string }) {
                     defaultValue={text(basic.bio)}
                     maxLength={500}
                   />
-                  <Button variant="outline" className="secondary" disabled={action.busy}>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="secondary"
+                    disabled={action.busy}
+                  >
                     {t('profile.saveBiography')}
                   </Button>
                 </form>
@@ -169,7 +188,9 @@ export function Profile({ username }: { username?: string }) {
                     type="url"
                     defaultValue={text(basic.website_url)}
                   />
-                  <Button disabled={action.busy}>{t('profile.saveLinks')}</Button>
+                  <Button type="submit" disabled={action.busy}>
+                    {t('profile.saveLinks')}
+                  </Button>
                 </form>
               </Card>
             </div>
@@ -229,7 +250,12 @@ export function Profile({ username }: { username?: string }) {
                       );
                     }}
                   />
-                  <Button variant="outline" className="secondary" disabled={action.busy}>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="secondary"
+                    disabled={action.busy}
+                  >
                     {t('profile.uploadAvatar')}
                   </Button>
                 </form>
@@ -253,7 +279,9 @@ export function Profile({ username }: { username?: string }) {
                     maxLength={72}
                     required
                   />
-                  <Button disabled={action.busy}>{t('profile.changePassword')}</Button>
+                  <Button type="submit" disabled={action.busy}>
+                    {t('profile.changePassword')}
+                  </Button>
                 </form>
               </Card>
               <Card title={t('profile.deleteAccount')}>

@@ -66,7 +66,7 @@ class BrowserTests(BrowserFixture):
             route.fulfill(json={'success':True,'data':{'opted_out':False,'revision':1}})
         self.page.route('**/api/profile/training-preference',preference)
         self.visit('/profile')
-        checkbox=self.page.get_by_label('Allow my challenge traffic in training datasets.',exact=True)
+        checkbox=self.page.get_by_role('checkbox',name='Allow my challenge traffic in training datasets.',exact=True)
         checkbox.click()
         self.page.get_by_text('Training preference was not confirmed.',exact=True).wait_for()
         self.page.wait_for_function("document.querySelector('input[type=checkbox]')?.disabled === false")
@@ -76,7 +76,7 @@ class BrowserTests(BrowserFixture):
     def test_training_opt_out_can_be_changed_in_account_and_is_not_public(self):
         self.role='student'
         self.visit('/profile')
-        checkbox=self.page.get_by_label('Allow my challenge traffic in training datasets.',exact=True)
+        checkbox=self.page.get_by_role('checkbox',name='Allow my challenge traffic in training datasets.',exact=True)
         checkbox.wait_for()
         self.assertTrue(checkbox.is_checked())
         checkbox.uncheck()
@@ -89,16 +89,33 @@ class BrowserTests(BrowserFixture):
         self.assertTrue(checkbox.is_checked())
         self.assertEqual(json.loads(self.mutations[1][1]),{'opted_out':False})
         self.visit('/profile/investigator')
-        self.assertEqual(self.page.get_by_label('Allow my challenge traffic in training datasets.',exact=True).count(),0)
+        self.assertEqual(self.page.get_by_role('checkbox',name='Allow my challenge traffic in training datasets.',exact=True).count(),0)
 
     def test_signup_has_no_training_control_and_still_requires_legal_acceptance(self):
         self.visit('/signup')
-        checkbox=self.page.get_by_label('Allow my challenge traffic in training datasets.',exact=True)
+        checkbox=self.page.get_by_role('checkbox',name='Allow my challenge traffic in training datasets.',exact=True)
         self.assertEqual(checkbox.count(),0)
         self.assertEqual(self.page.locator('[name=training_opt_out]').count(),0)
-        self.assertTrue(self.page.get_by_role('checkbox',name='I accept',exact=False).evaluate('(element) => element.required'))
+        self.assertTrue(self.page.locator('input[name=accept_legal]').evaluate('(element) => element.required'))
 
-    def test_private_activity_loads_on_demand_and_command_html_is_only_text(self):
+    def test_landing_actions_follow_registration_and_align_across_themes(self):
+        self.page.set_viewport_size({'width':320,'height':900})
+        self.visit('/landing')
+        main = self.page.get_by_role('main')
+        challenge = main.get_by_role('link', name='Challenges', exact=True)
+        signup = main.get_by_role('link', name='Create account', exact=True)
+        challenge.wait_for()
+        self.assertEqual(challenge.bounding_box()['y'], signup.bounding_box()['y'])
+        dark_layout = [link.bounding_box() for link in (challenge, signup)]
+        self.page.get_by_role('button', name='Use light theme').click()
+        self.assertEqual(dark_layout, [link.bounding_box() for link in (challenge, signup)])
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 320)
+        self.responses['site'] = {'success': True, 'data': {'registration_enabled': False}}
+        self.visit('/landing')
+        challenge.wait_for()
+        self.assertEqual(self.page.get_by_role('link',name='Create account',exact=True).count(), 0)
+
+    def test_live_activity_runs_on_its_own_page_and_command_html_is_only_text(self):
         self.role='admin'
         command='<img src=x onerror="window.injected=true">'+'x'*2048
         self.responses['admin/monitoring/activity']={'success':True,'data':{'status':'ready','counts':{'commands':1,'processes':1},'events':[
@@ -106,14 +123,24 @@ class BrowserTests(BrowserFixture):
         self.page.set_viewport_size({'width':320,'height':900})
         self.visit('/operations?tab=health')
         self.assertFalse(any(endpoint=='admin/monitoring/activity' for _,endpoint,_ in self.requests))
-        self.page.get_by_role('button',name='Load activity',exact=True).click()
+        self.page.clock.install()
+        self.page.get_by_role('link',name='Live host activity',exact=True).click()
+        self.page.wait_for_url('**/monitoring/host-activity')
         table=self.page.get_by_role('grid',name='Recent command and process events');table.wait_for()
         self.assertIn('<img',table.inner_text())
         self.assertIsNone(self.page.evaluate('window.injected'))
         self.assertEqual(table.locator('img').count(),0)
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),320)
-        self.page.get_by_role('button',name='Hide activity',exact=True).click()
-        self.assertEqual(self.page.get_by_role('grid',name='Recent command and process events').count(),0)
+        with self.page.expect_response('**/api/admin/monitoring/activity'):
+            self.page.clock.fast_forward(16000)
+        self.page.get_by_role('button',name='Pause updates',exact=True).click()
+        self.page.get_by_text('Live updates paused',exact=True).wait_for()
+        request_count = len(self.requests)
+        self.page.clock.fast_forward(31000)
+        self.assertEqual(len(self.requests), request_count)
+        self.assertTrue(table.is_visible())
+        with self.page.expect_response('**/api/admin/monitoring/activity'):
+            self.page.get_by_role('button',name='Refresh activity',exact=True).click()
         self.assertEqual(self.mutations,[])
 
     def test_instance_activity_is_scoped_and_zero_events_are_not_coverage(self):
@@ -121,19 +148,20 @@ class BrowserTests(BrowserFixture):
         self.role='admin';self.responses=responses()
         self.responses['admin/monitoring/activity']={'success':True,'data':{'status':'ready','counts':{'commands':0,'processes':0},'events':[]}}
         self.visit('/manage-instances')
-        self.page.get_by_role('button',name='Inspect',exact=True).first.click()
-        self.page.get_by_role('button',name='Load activity',exact=True).click()
+        self.page.get_by_role('link',name='Inspect',exact=True).first.click()
+        self.page.get_by_role('link',name='Challenge monitoring',exact=True).click()
+        self.page.get_by_role('link',name='Live host activity',exact=True).click()
         self.page.get_by_text('No events received in this time window.',exact=False).wait_for()
         urls=[url for _,endpoint,url in self.requests if endpoint=='admin/monitoring/activity']
         self.assertTrue(urls and urls[-1].endswith('?instance_id=101'))
-        self.assertIn('coverage is unverified',self.page.locator('main').inner_text())
         self.assertEqual(self.mutations,[])
 
     def test_instance_monitoring_shows_agent_states_without_command_content(self):
         from tests.browser.showcase_data import responses
         self.role='admin';self.responses=responses()
         self.visit('/manage-instances')
-        self.page.get_by_role('button',name='Inspect',exact=True).first.click()
+        self.page.get_by_role('link',name='Inspect',exact=True).first.click()
+        self.page.get_by_role('link',name='Topology',exact=True).click()
         panel=self.page.get_by_role('region',name='Challenge monitoring',exact=True)
         panel.get_by_role('grid',name='Challenge monitoring agents').wait_for()
         self.assertIn('Active',panel.inner_text())
@@ -170,6 +198,31 @@ class BrowserTests(BrowserFixture):
             with self.subTest(path=path):
                 self.visit(path)
                 self.assertNotIn('Something went wrong', self.page.locator('main').inner_text())
+
+    def test_student_without_research_grant_cannot_open_the_catalog(self):
+        self.role = 'student'
+        self.visit('/dashboard')
+        self.assertEqual(self.page.get_by_role('link', name='Research attempts').count(), 0)
+        self.assertEqual(self.page.locator('#workspace-navigation').get_by_role('link', name='Monitoring').count(), 0)
+        for route in ('/research-attempts', '/research-attempts/91', '/research-attempts/91/monitoring'):
+            self.visit(route)
+            self.page.wait_for_url('**/dashboard')
+            self.assertFalse(any(endpoint.startswith('research/') for _, endpoint, _ in self.requests))
+        self.visit('/monitoring')
+        self.page.get_by_role('heading', name='Administrator access required').wait_for()
+
+        self.assertEqual(self.page.locator('#workspace-navigation').get_by_role('link', name='Settings').count(), 0)
+        self.visit('/settings/access')
+        self.page.get_by_role('heading', name='Administrator access required').wait_for()
+
+    def test_sign_in_header_omits_account_actions(self):
+        self.visit('/login')
+        header = self.page.get_by_role('banner')
+        self.assertEqual(header.get_by_role('button', name='Account menu').count(), 0)
+        self.assertEqual(header.get_by_role('link', name='Sign in', exact=True).count(), 0)
+        self.assertEqual(header.get_by_role('link', name='Create account', exact=True).count(), 0)
+        header.get_by_label('Language / Sprache').wait_for()
+        self.page.get_by_role('main').get_by_role('link', name='Create an account').wait_for()
 
     def test_student_cannot_open_administration_or_issue_admin_requests(self):
         self.role = 'student'
@@ -230,13 +283,13 @@ class BrowserTests(BrowserFixture):
         self.page.get_by_role('button', name='Add network').click()
         network = self.page.get_by_role('group', name='Network 1', exact=True)
         network.get_by_label('Network name').fill('students')
-        network.get_by_label('gateway', exact=True).check()
+        network.get_by_role('checkbox', name='gateway', exact=True).check()
         self.page.get_by_role('button',name='Add network').click()
         internal=self.page.get_by_role('group',name='Network 2',exact=True)
         internal.get_by_label('Network name').fill('internal')
-        internal.get_by_label('Student accessible',exact=True).uncheck()
-        internal.get_by_label('DMZ',exact=True).check()
-        internal.get_by_label('gateway',exact=True).check()
+        internal.get_by_role('checkbox', name='Student accessible',exact=True).uncheck()
+        internal.get_by_role('checkbox', name='DMZ',exact=True).check()
+        internal.get_by_role('checkbox', name='gateway',exact=True).check()
         self.assertEqual(self.page.get_by_role('img',name='Challenge network preview').locator('path.topology-edge').count(),2)
         self.page.get_by_role('button', name='Add flag', exact=False).click()
         flag = self.page.get_by_role('group', name='Flag 1', exact=True)

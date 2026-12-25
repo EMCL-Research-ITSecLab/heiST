@@ -1,82 +1,125 @@
-import { Checkbox } from '../../components/shadcn/Controls.tsx';
-import { useI18n } from '../../lib/i18n.tsx';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { CheckboxField } from '../../components/Controls';
+import { Card, Field, Notice, ResourceState } from '../../components/ui';
+import { request } from '../../lib/api';
+import { number, payload, text, truth, type Row } from '../../lib/data';
+import { useI18n } from '../../lib/i18n';
+import { Link } from '../../lib/router';
+import { useAction, useResource } from '../../lib/state';
 import { useState } from 'react';
-import { Confirm, Field, Notice, ResourceState } from '../../components/ui.tsx';
-import { request } from '../../lib/api.ts';
-import { number, payload, text, truth, type Row } from '../../lib/data.ts';
-import { useAction, useResource } from '../../lib/state.tsx';
 
-type Props = { identifier: number; onClose: () => void; onSaved: () => void };
-export function PoolEditor(props: Props) {
-  const resource = useResource(`/api/admin/pools/${props.identifier}`);
+export function PoolEditor({ identifier }: { identifier: string }) {
+  const { t } = useI18n();
+  const [saved, setSaved] = useState(false);
+  const resource = useResource('/api/admin/pools/' + identifier);
+  const policy = payload(resource.data);
   return (
-    <ResourceState {...resource}>
-      {!resource.loading && !resource.error && (
+    <>
+      {saved && <Notice message={t('settings.poolSaved')} />}
+      <ResourceState {...resource}>
         <PoolForm
-          key={`${props.identifier}:${number(payload(resource.data).pool_revision)}`}
-          {...props}
-          policy={payload(resource.data)}
+          key={identifier + ':' + text(policy.pool_revision)}
+          identifier={identifier}
+          policy={policy}
+          refresh={() => {
+            setSaved(true);
+            resource.reload();
+          }}
         />
-      )}
-    </ResourceState>
+      </ResourceState>
+    </>
   );
 }
-function PoolForm({ identifier, onClose, onSaved, policy }: Props & { policy: Row }) {
+
+function PoolForm({
+  identifier,
+  policy,
+  refresh,
+}: {
+  identifier: string;
+  policy: Row;
+  refresh: () => void;
+}) {
   const { t } = useI18n();
-  const action = useAction(),
-    [size, setSize] = useState(number(policy.pool_size ?? 6)),
-    [manual, setManual] = useState(truth(policy.pool_override));
+  const action = useAction();
+  const savedSize = text(policy.pool_size, '6');
+  const savedManual = truth(policy.pool_override);
+  const [size, setSize] = useState(savedSize);
+  const [manual, setManual] = useState(savedManual);
   const active =
     truth(policy.is_active) && truth(policy.ready_to_launch) && !truth(policy.marked_for_deletion);
+  const requestedSize = manual ? Number(size) : Number(savedSize);
+  const valid =
+    (!manual || size.trim() !== '') &&
+    Number.isInteger(requestedSize) &&
+    requestedSize >= 0 &&
+    requestedSize <= 10;
+
   return (
-    <Confirm
-      title={t('pools.configureReadyInstancePool')}
-      confirm={t('pools.savePoolPolicy')}
-      busy={action.busy}
-      disabled={!Number.isInteger(size) || size < 0 || size > 10}
-      onClose={onClose}
-      onConfirm={() =>
-        void action.run(
-          () =>
-            request(`/api/admin/pools/${identifier}`, {
-              method: 'POST',
-              body: { size, enabled: manual, expected_revision: number(policy.pool_revision) },
-            }),
-          () => {
-            onClose();
-            onSaved();
-          },
-        )
-      }
-    >
-      <Notice error={action.error} />
-      <p>
-        {text(policy.name)} · {number(policy.ready_pool)}
-        {' ' + t('pools.readyCopies')}
-      </p>
-      <label className="check">
-        <Checkbox checked={manual} onChange={(event) => setManual(event.target.checked)} />
-        {t('pools.useAManualPoolTarget')}
-      </label>
-      <Field
-        label={t('overview.readyCopies')}
-        type="number"
-        min={0}
-        max={10}
-        value={size}
-        disabled={!manual}
-        onChange={(event) => setSize(Number(event.target.value))}
-      />
-      <p>
-        {manual
-          ? t('pools.manualCapacityEstimate', {
-              count: size,
-              ram: size * number(policy.ram_per_instance),
-            })
-          : t('pools.forecastHint')}
-      </p>
-      {!active && <p className="notice">{t('pools.stagedPolicyExplanation')}</p>}
-      <p className="muted">{t('pools.drainHint')}</p>
-    </Confirm>
+    <Card title={text(policy.name, t('pools.configureReadyInstancePool'))}>
+      <form
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!valid) return;
+          void action.run(
+            () =>
+              request('/api/admin/pools/' + identifier, {
+                method: 'POST',
+                body: {
+                  size: requestedSize,
+                  enabled: manual,
+                  expected_revision: number(policy.pool_revision),
+                },
+              }),
+            refresh,
+          );
+        }}
+      >
+        <p className="m-0">
+          {number(policy.ready_pool)} {t('pools.readyCopies')}
+        </p>
+        <CheckboxField
+          label={t('pools.useAManualPoolTarget')}
+          checked={manual}
+          onCheckedChange={setManual}
+        />
+        <Field
+          label={t('overview.readyCopies')}
+          type="number"
+          min={0}
+          max={10}
+          value={size}
+          disabled={!manual}
+          onChange={(event) => setSize(event.target.value)}
+        />
+        <p className="m-0">
+          {manual
+            ? t('pools.manualCapacityEstimate', {
+                count: number(size),
+                ram: number(size) * number(policy.ram_per_instance),
+              })
+            : t('pools.forecastHint')}
+        </p>
+        {!active && <p className="m-0">{t('pools.stagedPolicyExplanation')}</p>}
+        <p className="m-0 text-muted-foreground">{t('pools.drainHint')}</p>
+        <Notice error={action.error} />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="submit"
+            disabled={
+              !valid ||
+              action.busy ||
+              (manual === savedManual && requestedSize === Number(savedSize))
+            }
+          >
+            {t('pools.savePoolPolicy')}
+          </Button>
+          <Link className={buttonVariants({ variant: 'outline' })} href="/settings/pools">
+            {t('settings.poolPolicies')}
+          </Link>
+        </div>
+      </form>
+    </Card>
   );
 }

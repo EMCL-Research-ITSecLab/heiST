@@ -1,11 +1,10 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '../../lib/i18n.tsx';
 import { OperationJournalPanel } from './OperationJournalPanel.tsx';
-import { PlatformStatusPanel } from './PlatformStatusPanel.tsx';
 import { Badge, Card, Empty, PageTitle, ResourceState, Stat } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth, type Row } from '../../lib/data.ts';
-import { NavLink } from '../../components/shadcn/NavLink.tsx';
-import { DataTable } from '../../components/shadcn/DataTable.tsx';
+import { NavLink } from '../../components/NavLink.tsx';
+import { DataTable } from '../../components/DataTable.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
 import { Link, useRouter } from '../../lib/router.tsx';
 import { useResource } from '../../lib/state.tsx';
@@ -15,7 +14,6 @@ import { MaintenancePanel } from './MaintenancePanel.tsx';
 import { GradingPanel } from './GradingPanel.tsx';
 const managementTabs = [
   ['overview', 'navigation.overview'],
-  ['health', 'common.health'],
   ['jobs', 'common.jobs'],
   ['capacity', 'common.capacity'],
   ['data', 'common.data'],
@@ -28,16 +26,9 @@ export function Operations() {
   const router = useRouter(),
     query = new URLSearchParams(router.location.split('?')[1]);
   const selected = query.get('tab') ?? 'overview';
-  const tab = [
-    'overview',
-    'health',
-    'jobs',
-    'capacity',
-    'data',
-    'grading',
-    'audit',
-    'maintenance',
-  ].includes(selected)
+  const tab = ['overview', 'jobs', 'capacity', 'data', 'grading', 'audit', 'maintenance'].includes(
+    selected,
+  )
     ? selected
     : 'overview';
   const resource = useResource('/api/admin/challenges', 15000),
@@ -104,7 +95,6 @@ export function Operations() {
         ))}
       </nav>
       {tab === 'overview' && <ManagementOverview />}
-      {tab === 'health' && <PlatformStatusPanel />}
       {tab === 'jobs' && <OperationJournalPanel />}
       {tab === 'capacity' && <ManagementOverview view="capacity" />}
       {tab === 'data' && <ManagementOverview view="data" />}

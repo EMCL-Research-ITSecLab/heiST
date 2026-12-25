@@ -1,7 +1,7 @@
-import { FileField } from '../../components/shadcn/FileField.tsx';
-import { ArtifactSelect } from '../../components/shadcn/ArtifactSelect.tsx';
-import { Button } from '../../components/shadcn/primitives/button';
-import { Checkbox } from '../../components/shadcn/Controls.tsx';
+import { FileField } from '../../components/FileField.tsx';
+import { ArtifactSelect } from '../../components/ArtifactSelect.tsx';
+import { Button } from '@/components/ui/button';
+import { CheckboxField } from '../../components/Controls.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -28,7 +28,6 @@ import {
   type Row,
 } from '../../lib/data.ts';
 import { Link, useRouter } from '../../lib/router.tsx';
-import { PoolEditor } from './PoolEditor.tsx';
 import { useAction, useResource } from '../../lib/state.tsx';
 type Machine = {
   id?: number;
@@ -63,15 +62,32 @@ type Hint = {
   unlock_points: number;
 };
 const key = () => crypto.randomUUID();
-export function CreateChallenge() {
+export function CreateChallenge({
+  identifier,
+  navigation,
+}: {
+  identifier?: number;
+  navigation?: React.ReactNode;
+}) {
   const router = useRouter();
   const editing = number(new URLSearchParams(router.location.split('?')[1]).get('edit'));
-  return <ChallengeEditor key={editing} />;
+  return (
+    <ChallengeEditor
+      key={identifier ?? editing}
+      editing={identifier ?? editing}
+      navigation={navigation}
+    />
+  );
 }
-function ChallengeEditor() {
+function ChallengeEditor({
+  editing,
+  navigation,
+}: {
+  editing: number;
+  navigation?: React.ReactNode;
+}) {
   const { t } = useI18n();
-  const router = useRouter(),
-    editing = number(new URLSearchParams(router.location.split('?')[1]).get('edit'));
+  const router = useRouter();
   const resource = useResource(
       editing ? `/api/admin/challenges/${editing}/configuration` : '/api/admin/challenges/options',
     ),
@@ -82,7 +98,6 @@ function ChallengeEditor() {
       (truth(row(configuration.definition).isActive) ||
         number(configuration.instances) > 0 ||
         truth(configuration.retired));
-  const [poolOpen, setPoolOpen] = useState(false);
   const [machines, setMachines] = useState<Machine[]>([]),
     [networks, setNetworks] = useState<Network[]>([]),
     [flags, setFlags] = useState<Flag[]>([]),
@@ -247,11 +262,12 @@ function ChallengeEditor() {
   return (
     <>
       <PageTitle
-        eyebrow={t('authoring.administrationChallenges')}
+        eyebrow={navigation ? '' : t('authoring.administrationChallenges')}
         title={editing ? t('authoring.edit.title') : t('authoring.create.title')}
         description={t('authoring.configureMachinesNetworksAndFlags')}
-        action={<Link href="/manage-ctf">{t('authoring.backToChallenges')}</Link>}
+        action={!navigation && <Link href="/manage-ctf">{t('authoring.backToChallenges')}</Link>}
       />
+      {navigation}
       <Notice error={action.error} message={action.message} />
       <ResourceState {...resource}>
         {editing > 0 && (
@@ -262,7 +278,12 @@ function ChallengeEditor() {
             </p>
             <p className="muted">{t('authoring.edit.drainInstructions')}</p>
             <div className="table-actions">
-              <Button variant="outline" className="secondary" onClick={() => setPoolOpen(true)}>
+              <Button
+                variant="outline"
+                className="secondary"
+                nativeButton={false}
+                render={<Link role="link" href={`/settings/pools?exercise=${editing}`} />}
+              >
                 {t('authoring.configurePool')}
               </Button>
               <Button variant="outline" className="secondary" onClick={resource.reload}>
@@ -533,39 +554,34 @@ function ChallengeEditor() {
                         onChange={(e) => updateNetwork(network.key, { name: e.target.value })}
                       />
                       <div className="button-row">
-                        <label className="check">
-                          <Checkbox
-                            checked={network.accessible}
-                            onChange={(e) =>
-                              updateNetwork(network.key, { accessible: e.target.checked })
-                            }
-                          />
-                          {t('authoring.studentAccessible')}
-                        </label>
-                        <label className="check">
-                          <Checkbox
-                            checked={network.dmz}
-                            onChange={(e) => updateNetwork(network.key, { dmz: e.target.checked })}
-                          />
-                          {t('authoring.dmz')}
-                        </label>
+                        <CheckboxField
+                          label={t('authoring.studentAccessible')}
+                          checked={network.accessible}
+                          onCheckedChange={(accessible) =>
+                            updateNetwork(network.key, { accessible })
+                          }
+                        />
+                        <CheckboxField
+                          label={t('authoring.dmz')}
+                          checked={network.dmz}
+                          onCheckedChange={(dmz) => updateNetwork(network.key, { dmz })}
+                        />
                       </div>
                       <p className="muted">{t('authoring.attachMachines')}</p>
                       <div className="checkbox-grid">
                         {machines.map((vm) => (
-                          <label className="check" key={vm.key}>
-                            <Checkbox
-                              checked={network.machines.includes(vm.key)}
-                              onChange={(e) =>
-                                updateNetwork(network.key, {
-                                  machines: e.target.checked
-                                    ? [...network.machines, vm.key]
-                                    : network.machines.filter((id) => id !== vm.key),
-                                })
-                              }
-                            />
-                            {vm.name || 'Unnamed machine'}
-                          </label>
+                          <CheckboxField
+                            key={vm.key}
+                            label={vm.name || 'Unnamed machine'}
+                            checked={network.machines.includes(vm.key)}
+                            onCheckedChange={(checked) =>
+                              updateNetwork(network.key, {
+                                machines: checked
+                                  ? [...network.machines, vm.key]
+                                  : network.machines.filter((id) => id !== vm.key),
+                              })
+                            }
+                          />
                         ))}
                       </div>
                       <Button
@@ -663,15 +679,11 @@ function ChallengeEditor() {
                           onChange={(e) => updateFlag(flag.key, { machine: e.target.value })}
                         />
                       </div>
-                      <label className="check">
-                        <Checkbox
-                          checked={flag.user_specific}
-                          onChange={(e) =>
-                            updateFlag(flag.key, { user_specific: e.target.checked })
-                          }
-                        />
-                        {t('authoring.generateAStudentSpecificFlag')}
-                      </label>
+                      <CheckboxField
+                        label={t('authoring.generateAStudentSpecificFlag')}
+                        checked={flag.user_specific}
+                        onCheckedChange={(user_specific) => updateFlag(flag.key, { user_specific })}
+                      />
                       <Button
                         type="button"
                         variant="destructive"
@@ -766,14 +778,12 @@ function ChallengeEditor() {
                       value={flags.reduce((total, flag) => total + flag.points, 0)}
                     />
                   </div>
-                  <label className="check">
-                    <Checkbox
-                      disabled={!!editing}
-                      name="isActive"
-                      defaultChecked={truth(imported.isActive)}
-                    />
-                    {t('authoring.makeAvailableToStudents')}
-                  </label>
+                  <CheckboxField
+                    label={t('authoring.makeAvailableToStudents')}
+                    disabled={!!editing}
+                    name="isActive"
+                    defaultChecked={truth(imported.isActive)}
+                  />
                   <p className="muted">
                     {editing ? t('authoring.edit.publishHint') : t('authoring.create.draftHint')}
                   </p>
@@ -798,13 +808,6 @@ function ChallengeEditor() {
           </fieldset>
         </form>
       </ResourceState>
-      {editing > 0 && poolOpen && (
-        <PoolEditor
-          identifier={editing}
-          onClose={() => setPoolOpen(false)}
-          onSaved={resource.reload}
-        />
-      )}
     </>
   );
 }

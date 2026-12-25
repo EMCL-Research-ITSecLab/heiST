@@ -2,10 +2,12 @@
 from pathlib import Path
 
 from flask import Blueprint, current_app, request
+from psycopg2.errors import InsufficientPrivilege
 
 from .context import body, internal, rate_limit, repository, require_admin
 from .errors import ApiError
 from .learning import pagination
+from .registration import legal_settings, registration_enabled
 from .validation import choice, positive_id, text
 
 blueprint = Blueprint('administration', __name__)
@@ -45,6 +47,31 @@ def pool(identifier):
         raise ApiError('Choose a pool target between 0 and 10')
     return internal().request('admin_pool_change',{'actor_id':actor['id'],'template_id':positive_id(identifier,'exercise identifier'),
         'size':size,'enabled':enabled,'expected_revision':revision})
+
+
+@blueprint.route('/admin/settings/registration', methods=['GET', 'PUT'])
+def registration_policy():
+    actor = require_admin()
+    repo = repository()
+    configured = registration_enabled(current_app.config)
+    if request.method == 'PUT':
+        rate_limit('admin-registration-settings', str(actor['id']), 20)
+        data = body()
+        enabled, revision = data.get('enabled'), data.get('revision')
+        if type(enabled) is not bool or type(revision) is not int or not 0 <= revision < 2**53:
+            raise ApiError('Invalid registration settings')
+        if enabled and not configured:
+            raise ApiError('Registration prerequisites are unavailable', 409)
+        try:
+            if not repo.scalar('web_set_registration_policy', actor['id'], enabled, revision):
+                raise ApiError('Registration settings changed. Refresh and try again.', 409)
+        except InsufficientPrivilege:
+            raise ApiError('Administrator access required', 403) from None
+    policy = repo.call('web_admin_registration_policy', actor['id'], one=True)
+    if policy is None:
+        raise ApiError('Administrator access required', 403)
+    return {'success': True, 'data': {**policy, 'configured': configured,
+                                      'legal': legal_settings(current_app.config)}}
 
 
 @blueprint.get('/admin/operations')

@@ -16,6 +16,7 @@ import time
 
 from heist.files import private_directory, sha256, write_json
 from .research_archive import MAX_CHUNK, _positive_id
+from .research_packet_scope import capture_filter, packet_scope
 from .research_receiver import EVENT_LIMIT, _timed_out, packet_metadata, verify_payload
 from .research_sender import send
 from .research_storage_db import configuration, connect
@@ -56,9 +57,9 @@ def tap_bindings(bridge, guests, *, interfaces=Path('/sys/class/net')):
     return bridge_index, tuple(ports[guest] for guest in sorted(ports))
 
 
-def packets(path, check_scope, bridge, guests):
+def packets(path, check_scope, bridge, guests, scope):
     before = tap_bindings(bridge, guests)
-    args = ['dumpcap', '-q', '-n', '-a', f'duration:{SECONDS}', '-a', 'filesize:64000', '-w', str(path)]
+    args = ['dumpcap', '-q', '-n', '-a', f'duration:{SECONDS}', '-a', 'filesize:64000', '-w', str(path), '-f', capture_filter(scope)]
     for interface, _ in before[1]:
         args.extend(('-i', interface))
     check_scope()
@@ -154,7 +155,8 @@ def collect(connection, directory, ssh_config, kind, source, stream):
         start = datetime.now(timezone.utc)
         path = root / ('packets.pcapng' if kind == 'packets' else 'host.jsonl')
         if kind == 'packets':
-            count = packets(path, check_scope, bridge, guests)
+            scope = packet_scope(connection, *identity[:2], source)
+            count = packets(path, check_scope, bridge, guests, scope)
         else:
             count = host_events(path, check_scope, stream, time.monotonic() + SECONDS)
         end = datetime.now(timezone.utc)

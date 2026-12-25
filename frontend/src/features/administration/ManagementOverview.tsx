@@ -1,11 +1,17 @@
-import { Button } from '../../components/shadcn/primitives/button';
+import { buttonVariants } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { useI18n } from '../../lib/i18n.tsx';
-import { useState } from 'react';
-import { Badge, Card, Notice, ResourceState, Stat } from '../../components/ui.tsx';
+import { Badge, Card, ResourceState, Stat } from '../../components/ui.tsx';
 import { number, payload, row, rows, text, truth, type Row } from '../../lib/data.ts';
 import { Link } from '../../lib/router.tsx';
-import { PoolEditor } from './PoolEditor.tsx';
-import { useAction, useResource } from '../../lib/state.tsx';
+import { useResource } from '../../lib/state.tsx';
 import { useTableView } from '../../lib/useTableView.tsx';
 import {
   Grid,
@@ -14,7 +20,7 @@ import {
   GridColumn,
   GridHeader,
   GridRow,
-} from '../../components/shadcn/DataTable.tsx';
+} from '../../components/DataTable.tsx';
 
 export function ManagementOverview({
   view = 'overview',
@@ -27,8 +33,7 @@ export function ManagementOverview({
   const counts = row(data.counts),
     host = row(data.host),
     training = row(data.training);
-  const action = useAction(),
-    [pool, setPool] = useState<Row | null>(null);
+  const streams = rows(training.streams);
   const exercises = rows(data.exercises);
   const readiness = useTableView<Row>(
     exercises,
@@ -82,7 +87,6 @@ export function ManagementOverview({
   const gib = (value: unknown) => (number(value) / 1024 ** 3).toFixed(1) + ' GiB';
   return (
     <>
-      <Notice error={action.error} message={action.message} />
       <ResourceState {...resource}>
         {view === 'overview' && (
           <>
@@ -196,7 +200,17 @@ export function ManagementOverview({
                 ))}
               </div>
             </Card>
-            <Card title={t('overview.readyInstancePools')}>
+            <Card
+              title={t('overview.readyInstancePools')}
+              action={
+                <Link
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  href="/settings/pools"
+                >
+                  {t('settings.poolPolicies')}
+                </Link>
+              }
+            >
               <p>{t('pools.manualTargetExplanation')}</p>
               {pools.controls}
               <Grid aria-label={t('overview.readyCopies')} sort={pools.sort} sortBy={pools.sortBy}>
@@ -206,7 +220,6 @@ export function ManagementOverview({
                       {pools.columnLabel(key)}
                     </GridColumn>
                   ))}
-                  <GridColumn id="actions">{t('common.labels.action')}</GridColumn>
                 </GridHeader>
                 <GridBody>
                   {pools.items.map((exercise) => (
@@ -222,19 +235,6 @@ export function ManagementOverview({
                         {number(exercise.ram_per_instance)}
                         {' ' + t('authoring.gib')}
                       </GridCell>
-                      <GridCell>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="secondary small"
-                          onClick={() => {
-                            action.clear();
-                            setPool(exercise);
-                          }}
-                        >
-                          {t('authoring.configurePool')}
-                        </Button>
-                      </GridCell>
                     </GridRow>
                   ))}
                 </GridBody>
@@ -244,7 +244,17 @@ export function ManagementOverview({
         )}
         {view === 'data' && (
           <>
-            <Card title={t('overview.trainingDataGovernance')}>
+            <Card
+              title={t('overview.trainingDataGovernance')}
+              action={
+                <Link
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  href="/settings/research"
+                >
+                  {t('workspace.researchSettings')}
+                </Link>
+              }
+            >
               <div className="stats-grid">
                 <Stat label={t('overview.accountPreferences')} value={training.accounts} />
                 <Stat label={t('overview.optedOut')} value={training.opted_out} />
@@ -252,20 +262,51 @@ export function ManagementOverview({
               </div>
               <p>
                 {t('overview.trainingCapture') + ' '}
-                <Badge tone="warning">{text(training.capture_status, 'unknown')}</Badge>
+                <Badge tone="warning">
+                  {training.capture_status === 'paused'
+                    ? t('research.collectionPaused')
+                    : text(training.capture_status, 'unknown')}
+                </Badge>
                 {' ' + t('overview.trainingExport') + ' '}
                 <Badge tone="warning">{text(training.export_status, 'unknown')}</Badge>
               </p>
-              {rows(training.streams).map((stream) => (
-                <p key={text(stream.kind)}>
-                  {t(stream.kind === 'packets' ? 'research.packets' : 'research.hostEvents')}
-                  {' · '}
-                  {t('overview.recentResearchSources', {
-                    reporting: text(stream.reporting_sources),
-                    assigned: text(stream.assigned_sources),
-                  })}
-                </p>
-              ))}
+              {streams.length > 0 && (
+                <Table aria-label={t('overview.researchDelivery')}>
+                  <TableHeader>
+                    <TableRow className="border-line">
+                      <TableHead scope="col">{t('research.streams')}</TableHead>
+                      <TableHead scope="col" className="text-right">
+                        {t('overview.researchReporting')}
+                      </TableHead>
+                      <TableHead scope="col" className="text-right">
+                        {t('overview.researchAssigned')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {streams.map((stream) => (
+                      <TableRow key={text(stream.kind)} className="border-line">
+                        <TableHead scope="row">
+                          {t(
+                            stream.kind === 'packets' ? 'research.packets' : 'research.hostEvents',
+                          )}
+                          {stream.collection_enabled === false && (
+                            <span className="ml-2 text-muted-foreground">
+                              {t('research.collectionPaused')}
+                            </span>
+                          )}
+                        </TableHead>
+                        <TableCell className="text-right tabular-nums">
+                          {text(stream.reporting_sources)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {text(stream.assigned_sources)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
               {text(training.reason) && <p>{text(training.reason)}</p>}
               <p className="muted">{t('overview.researchReceiptCaveat')}</p>
               <p className="muted">{t('privacy.captureEligibilityCaveat')}</p>
@@ -275,7 +316,7 @@ export function ManagementOverview({
                 {number(counts.administrators)}
                 {' ' + t('overview.administratorAccessHint')}
               </p>
-              <Link className="button secondary" href="/manage-users">
+              <Link className={buttonVariants({ variant: 'outline' })} href="/settings/access">
                 {t('overview.manageAccountsAndSessions')}
               </Link>
               <p className="muted">{t('users.authorizationExplanation')}</p>
@@ -283,13 +324,6 @@ export function ManagementOverview({
           </>
         )}
       </ResourceState>
-      {pool && (
-        <PoolEditor
-          identifier={number(pool.id)}
-          onClose={() => setPool(null)}
-          onSaved={resource.reload}
-        />
-      )}
     </>
   );
 }
@@ -310,7 +344,7 @@ function AttentionPanel() {
         {data.database !== 'ready' && (
           <p className="notice">
             {t('overview.databaseReadinessIsUnverified') + ' '}
-            <Link href="/operations?tab=health">{t('overview.inspectHealth')}</Link>
+            <Link href="/monitoring">{t('overview.inspectHealth')}</Link>
           </p>
         )}
         {truth(data.maintenance) && <p className="notice">{t('overview.maintenanceModeIsOn')}</p>}
@@ -322,7 +356,7 @@ function AttentionPanel() {
             {failed.map((check) => (
               <p key={text(check.id)} className="notice">
                 <strong>{text(check.label)}</strong>: {text(check.summary)}{' '}
-                <Link href="/operations?tab=health">{t('instances.inspect')}</Link>
+                <Link href="/monitoring">{t('instances.inspect')}</Link>
               </p>
             ))}
             {warnings.map((check) => (
@@ -331,7 +365,7 @@ function AttentionPanel() {
                   {t('monitoring.warning')}
                 </Badge>{' '}
                 <strong>{text(check.label)}</strong> {text(check.summary)}{' '}
-                <Link href="/operations?tab=health">{t('instances.inspect')}</Link>
+                <Link href="/monitoring">{t('instances.inspect')}</Link>
               </p>
             ))}
             {!failed.length && !warnings.length && <p>{t('monitoring.noFailedChecks')}</p>}
@@ -339,7 +373,7 @@ function AttentionPanel() {
               <p>
                 {uncertain.length}
                 {' ' + t('overview.checksNeedVerification') + ' '}
-                <Link href="/operations?tab=health">{t('overview.reviewEvidence')}</Link>
+                <Link href="/monitoring">{t('overview.reviewEvidence')}</Link>
               </p>
             )}
           </>
@@ -349,7 +383,7 @@ function AttentionPanel() {
             {archive.status === 'running'
               ? 'Archive transfer in progress. Delivery is confirmed when the job finishes.'
               : 'Archive delivery: ' + text(archive.status, 'unverified') + '.'}{' '}
-            <Link href="/operations?tab=health">{t('overview.inspectBackupAndArchiveStatus')}</Link>
+            <Link href="/monitoring">{t('overview.inspectBackupAndArchiveStatus')}</Link>
           </p>
         )}
       </ResourceState>

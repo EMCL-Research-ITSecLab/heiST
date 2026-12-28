@@ -1,11 +1,11 @@
 # heiST documentation
 
-Start with the guide matching your task. Production installation and upgrades
-remain gated; see the current [acceptance status](validation/rollouts.md).
+- [Take a course](student/getting-started.md) and launch your first lab.
+- [Teach a course](administration/first-course.md) and publish your first challenge.
+- [Host heiST](administration/INSTALLATION.md) and choose a deployment path.
 
 | Task | Guide |
 |---|---|
-| Sign in, join the VPN and launch a lab | [Student guide](student/getting-started.md) |
 | Prepare installer settings or review an installation draft | [Installation and configuration](administration/INSTALLATION.md) |
 | Manage users, exercises and running instances | [Administrator guide](administration/README.md) |
 | Plan an update or recover an interrupted rollout | [Updates and recovery](administration/UPDATES.md) |

@@ -1,6 +1,6 @@
 # Build and publish the documentation
 
-The site uses Sphinx, the Read the Docs theme, and MyST to render the existing
+The site uses Sphinx, Sphinx Book Theme, and MyST to render the existing
 Markdown guides. Features and runbooks share the same source files in Git and on
 the site. Add new pages to the appropriate section in `docs/index.rst` so they
 appear in the sidebar and search.
@@ -10,7 +10,7 @@ appear in the sidebar and search.
 From the repository root, use Python 3.12.
 
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r docs/requirements.txt
 make docs

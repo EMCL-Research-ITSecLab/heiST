@@ -53,16 +53,15 @@ Use `bin/heist --help` for the explicit administrator and service commands.
 - [Operator helpers](docs/operator-tools/README.md)
 - [Application rollout, database migrations and recovery](docs/administration/UPDATES.md)
 
-## Getting Started
+## Getting started
 
-### Deployment status
+- [Take a course](docs/student/getting-started.md) and launch your first lab.
+- [Teach a course](docs/administration/first-course.md) and publish your first challenge.
+- [Host heiST](docs/administration/INSTALLATION.md) and choose a deployment path.
 
-This development branch uses React and Flask. Existing installations have a
-checkpointed upgrade and recovery workflow; normal production admission requires
-source-bound appliance acceptance. Clean-host installation is still disabled
-pending its separate acceptance. See [updates and recovery](docs/administration/UPDATES.md),
-[dated validation results](docs/validation/rollouts.md), and the
-[isolated appliance workflow](docs/testing/LOCAL-APPLIANCE.md).
+The fresh-install command is currently gated. You can evaluate an existing
+appliance in an isolated environment or use the documented update workflow for
+an existing Flask installation. See the [deployment options](docs/administration/INSTALLATION.md).
 
 ## Using the new workspace
 

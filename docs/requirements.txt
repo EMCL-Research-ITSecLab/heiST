@@ -1,4 +1,5 @@
 Sphinx==8.2.3
 myst-parser==4.0.1
-sphinx-rtd-theme==3.0.2
+# Newer releases need a working mobile sidebar before upgrading this pin.
+sphinx-book-theme==1.1.4
 sphinxcontrib-mermaid==2.1.1

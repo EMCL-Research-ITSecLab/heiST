@@ -1,16 +1,23 @@
 # Troubleshoot your lab connection
 
-Start with the connection details on the running challenge page. The IP addresses
-can change when you start a new instance.
+Open the running challenge and copy its current entry address. Starting a new lab
+can change the address. Leave the existing lab running while you diagnose the
+connection so you can keep your guest work.
 
 | What you see | What to check |
 | --- | --- |
-| The instance is still preparing | Wait for the countdown and assigned addresses. If preparation stays stuck, send the challenge name and the time you started it to your instructor. |
-| The website works, but the lab address is unreachable | Confirm your assigned OpenVPN profile is connected. Check that the route to the displayed address uses that tunnel. |
-| OpenVPN reports an existing route | Check for a second profile or another VPN using the same address range. Disconnect the duplicate session from your client and reconnect your course profile. |
-| SSH asks for a password | Use the account and credentials supplied for the challenge, or check whether it expects an SSH key. Ask your instructor if the exercise does not list the login method. |
-| A TLS connection opens and then stalls | Use the hostname and CA supplied with the exercise. Ask your instructor to check the VPN path if even a small request stalls. |
+| The instance is still preparing | Wait for **Your lab is running**. If it stays in preparation, tell your instructor when you started it. |
+| The page loads but the lab address is unreachable | Confirm your course profile is connected in OpenVPN and that you are using the current address. Try the service and port listed in the exercise. |
+| OpenVPN reports an existing route | Check for a second profile or another VPN using the same address range. Disconnect the duplicate from your VPN client and reconnect the course profile. |
+| SSH or SCP asks for a password | Use the guest credentials or SSH key specified by the exercise. If the material leaves out the login method, ask your instructor. |
+| SSH warns about the host key | Compare the fingerprint with the one supplied for that machine. If it is different, stop and confirm the current address and fingerprint with your instructor. |
+| HTTPS warns about the certificate or a connection stalls | Use the hostname and CA supplied with the exercise. If requests still stall, ask your instructor to check the guest service and VPN path. |
 
-When asking for help, include the exercise, time, connection method, and an error
-message with credentials removed. Keep passwords, private keys, flags, and your
-VPN profile out of screenshots and help requests.
+On Linux, use `ip route get LAB_IP` with the actual address to see which
+interface the operating system chose. If it selects another VPN, inspect the
+active profiles in your VPN client. A failed ping can also mean the guest blocks
+ICMP. Use the exercise's documented service to check access.
+
+When asking for help, include the course and exercise, the time the problem
+occurred, the address and port you used, and the error message. Remove
+passwords, private keys, flags and VPN profile contents from logs and screenshots.

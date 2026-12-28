@@ -1,5 +1,8 @@
 # Administrator operations
 
+For a walkthrough from uploaded images to a student test, see
+[publish your first challenge](first-course.md).
+
 See [platform management](MANAGEMENT.md) for the connected console, instance/VM
 actions, durable jobs, reconciliation, revision history, capacity policies,
 metadata audit and maintenance evidence.

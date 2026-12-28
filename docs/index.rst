@@ -1,24 +1,25 @@
 heiST documentation
 ===================
 
-HeiST is a platform for hands-on security training. Students work in their own
-challenge instances. Instructors manage exercises, artifacts, and grading.
-Platform operators maintain the installation and its monitoring services.
+heiST (Heidelberg Security Training) runs hands-on security exercises. A
+challenge describes the objectives, machines, networks and flags. When you
+start an investigation, heiST assigns you a lab instance. The course VPN
+connects your computer to that instance, and heiST records the flags you
+submit.
 
-Choose a guide
---------------
+Start here
+----------
 
-* :doc:`student/getting-started` for account access, the VPN, and your first investigation.
-* :doc:`administration/README` for exercise authoring, users, and running instances.
-* :doc:`administration/UPDATES` for deployment, database backups, and recovery.
-* :doc:`administration/MONITORING` and :doc:`administration/CHALLENGE-TELEMETRY` for service health and research recordings.
-* :doc:`development/README` and :doc:`testing/README` for contributing and testing changes.
+* **I'm taking a course.** :doc:`Sign in, connect to the VPN and start a lab <student/getting-started>`.
+* **I'm teaching a course.** :doc:`Prepare and publish your first challenge <administration/first-course>`.
+* **I want to host heiST.** :doc:`Check the deployment options and plan an installation <administration/INSTALLATION>`.
 
 .. image:: ../assets/screenshots/student_dashboard_light.png
-   :alt: Student dashboard showing the challenge library, progress, and workspace navigation
+   :alt: Student overview with the challenge library and training progress
+   :width: 850px
 
 .. toctree::
-   :caption: Student guide
+   :caption: Take a course
    :maxdepth: 2
    :hidden:
 
@@ -27,12 +28,19 @@ Choose a guide
    student/connection-help
 
 .. toctree::
-   :caption: Administration
+   :caption: Teach a course
    :maxdepth: 2
    :hidden:
 
+   administration/first-course
    administration/README
    administration/MANAGEMENT
+
+.. toctree::
+   :caption: Host and operate heiST
+   :maxdepth: 2
+   :hidden:
+
    administration/INSTALLATION
    administration/UPDATES
    administration/OFFLINE-RUNTIME

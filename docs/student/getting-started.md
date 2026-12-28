@@ -1,28 +1,36 @@
-# Get started with heiST
+# Start your first lab
 
-Use the heiST address your instructor provides. To create an account, you may
-need a course signup code and the course registration window must be open. If
-your instructor issued an account, sign in with those details and change the
-password when prompted.
+You need the heiST website address from your instructor and either an account or
+a lecture code. Install an OpenVPN client on the computer you will use to access
+lab machines. Ask your instructor which challenge to start and which tools it
+requires.
 
-## Connect to the lab VPN
+## 1. Sign in
 
-1. Sign in to heiST and open **Profile**.
-2. Select **Download VPN configuration**. The profile belongs to your account, so
-   store it privately.
-3. Import the profile into your OpenVPN client and connect.
-4. Open **Challenge library** and select an exercise your course has assigned or
-   published.
+Open the course website and select **Sign in** if you already have an account.
+If your instructor gave you a lecture code, select **Create account** while
+registration is open, enter the code, and review the linked terms and privacy
+policy. If registration is closed, contact your instructor.
 
-The website and the lab network have separate connections. You can usually use
-the website from your browser before connecting to the VPN. You need the VPN to
-reach the private lab addresses shown by a running challenge.
+## 2. Connect to the lab VPN
 
-## Find your work
+1. Open **Profile** and select **Download VPN configuration**.
+2. Import the downloaded profile into your OpenVPN client and connect.
+3. Check that the client reports a connected session. Keep the profile private
+   and use the same computer for the VPN and your lab tools.
 
-Use **Overview** to return to a running challenge and see your progress. Use
-**Challenge library** to browse the available investigations. Change the UI
-language or switch between light and dark mode from the top bar.
+You can browse the website while disconnected. The VPN is required to reach the
+private addresses assigned to your lab.
 
-When you are connected, [start an investigation and record your progress](challenges.md).
-For help with an active instance, see [connection troubleshooting](connection-help.md).
+![Profile page with the VPN configuration download](../../assets/screenshots/profile_light.png)
+
+## 3. Start an investigation
+
+Open **Challenge library**, select the exercise, and read its objectives.
+Choose **Start investigation** and wait for **Your lab is running** and the
+connection details. This can take several minutes. Use the displayed address
+and any login instructions supplied with the exercise.
+
+[Work on the challenge](challenges.md) to connect to its machines, submit flags
+and stop the instance. If you get stuck before you can connect, follow the
+[connection checks](connection-help.md).

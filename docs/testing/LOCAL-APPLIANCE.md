@@ -73,9 +73,10 @@ sealed appliance. It neither modifies the original OVA nor enrolls a new host ke
 `nested_pilot.py --work /absolute/new/work prepare --image BASE.qcow2 --sums
 SHA512SUMS` validates a standalone Debian image against its supplied official
 manifest. Use `start --online` only for initial OS/platform provisioning;
-`provision-proxmox` installs Proxmox inside this disposable guest. Install heiST
-normally inside it with `bin/install`. Before running an installer or release
-migration, shut the outer guest down and clone the complete standalone disk
+`provision-proxmox` prepares the hypervisor inside this disposable guest. For a
+working heiST rehearsal, use a matching prebuilt appliance or an authorized
+restored baseline. See the [fresh-install status](../administration/INSTALLATION.md).
+Before testing a release migration, shut the outer guest down and clone the complete standalone disk
 using `sudo python3 tools/local/nested_pilot.py --work OLD_WORK checkpoint
 --output NEW_CHECKPOINT`. It clones the standalone disk, verifies guest-visible
 content using `qemu-img compare`, and preserves configuration, matching SSH

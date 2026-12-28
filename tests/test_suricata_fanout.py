@@ -6,6 +6,8 @@ import subprocess
 import sys
 import unittest
 
+from tools.testing.suites import PRIVILEGED_SKIP
+
 PROBE = r'''
 import errno,json,socket,struct,subprocess
 # sysfs can retain its original mount's network namespace. Query netlink instead.
@@ -33,7 +35,7 @@ print(json.dumps({'isolated_namespace':True,'shared_group_rejected':True,'distin
 
 @unittest.skipUnless(os.geteuid()==0 and os.environ.get('HEIST_PRIVILEGED_TESTS')=='1'
                      and shutil.which('unshare') and shutil.which('ip'),
-                     'Explicit HEIST_PRIVILEGED_TESTS=1, root, ip and unshare required')
+                     PRIVILEGED_SKIP)
 class SuricataFanoutTests(unittest.TestCase):
     def test_shared_fanout_fails_and_distinct_fanout_succeeds_on_real_kernel(self):
         result=subprocess.run(['unshare','--net',sys.executable,'-c',PROBE],capture_output=True,text=True,check=True,timeout=10)

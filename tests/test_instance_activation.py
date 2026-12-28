@@ -1,21 +1,17 @@
 """Activation is durable even if the web process loses the successful response."""
 from contextlib import closing
-import os
 import unittest
 
 from heist.platform.challenges.ownership import finalize_launch
-from tests import test_teardown_database as fixtures
+
+from tests.fixtures.instance import InstanceFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class InstanceActivationTests(unittest.TestCase):
-    setUpClass = classmethod(fixtures.TeardownDatabaseTests.setUpClass.__func__)
-    tearDownClass = classmethod(fixtures.TeardownDatabaseTests.tearDownClass.__func__)
-    remove_database = classmethod(fixtures.TeardownDatabaseTests.remove_database.__func__)
-    sql = fixtures.TeardownDatabaseTests.sql
-
+@requires_postgres
+class InstanceActivationTests(InstanceFixture, unittest.TestCase):
     def setUp(self):
-        fixtures.TeardownDatabaseTests.setUp(self)
+        super().setUp()
         self.sql('UPDATE users SET running_challenge=%s WHERE id=%s', (self.instance, self.user_id))
 
     def test_retry_has_one_attempt_and_trace_and_does_not_extend_deadline(self):

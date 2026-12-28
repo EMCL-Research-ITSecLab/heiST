@@ -1,30 +1,13 @@
 """Student read contracts run against real PostgreSQL and real session authorization."""
 from contextlib import closing
-import os
 import unittest
-from tests import test_web_auth as authentication
-from tests import test_web_database as database
+
+from tests.fixtures.learning import LearningFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class LearningViewsTests(unittest.TestCase):
-    setUpClass = classmethod(database.WebDatabaseTests.setUpClass.__func__)
-    tearDownClass = classmethod(database.WebDatabaseTests.tearDownClass.__func__)
-    remove_database = classmethod(database.WebDatabaseTests.remove_database.__func__)
-    setUp = authentication.PublicAuthenticationTests.setUp
-    request = authentication.PublicAuthenticationTests.request
-    bootstrap = authentication.PublicAuthenticationTests.bootstrap
-    login = authentication.PublicAuthenticationTests.login
-
-    def template(self, *, active=True, deleted=False):
-        with closing(self.psycopg2.connect(**self.settings)) as connection:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute("INSERT INTO challenge_templates(name,description,category,difficulty,creator_id,is_active,marked_for_deletion,ready_to_launch) VALUES (%s,'<script>test only</script>','web','easy',%s,%s,%s,TRUE) RETURNING id", (self.username, self.user_id, active, deleted))
-                identifier = cursor.fetchone()[0]
-                cursor.execute("INSERT INTO challenge_flags(challenge_template_id,flag,description,points) VALUES (%s,'not-a-public-flag','First discovery',100),(%s,'another-secret-flag','Second discovery',50) RETURNING id", (identifier, identifier))
-                return identifier, [value[0] for value in cursor.fetchall()]
-
+@requires_postgres
+class LearningViewsTests(LearningFixture, unittest.TestCase):
     def test_public_explore_hides_inactive_and_retired_exercises_without_flag_leak(self):
         visible, _ = self.template()
         hidden, _ = self.template(active=False)

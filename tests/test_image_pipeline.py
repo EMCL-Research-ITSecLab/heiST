@@ -1,11 +1,7 @@
 """Real PostgreSQL plus real Flask boundaries; QEMU has separate native tests."""
 from contextlib import closing
 import io
-import json
-import os
-from pathlib import Path
 import tarfile
-import tempfile
 import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
@@ -16,7 +12,6 @@ from heist.artifacts.uploads import UploadStore
 from heist.artifacts.worker import process
 from heist.files import write_json
 from heist.platform.images import intake
-from tests import test_web_artifacts as fixtures
 from tests.test_ova_envelope import XML
 
 
@@ -35,19 +30,14 @@ class FlaskTransport:
         return Mock(status_code=response.status_code,headers=response.headers,
                     iter_content=lambda **options:iter([response.data]),close=lambda:None)
 
+from tests.fixtures.artifacts import ArtifactFixture
+from tests.fixtures.postgres import requires_postgres
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'),'Disposable PostgreSQL administrator connection required')
-class ImagePipelineTests(unittest.TestCase):
-    setUpClass=classmethod(fixtures.ArtifactUploadTests.setUpClass.__func__)
-    tearDownClass=classmethod(fixtures.ArtifactUploadTests.tearDownClass.__func__)
-    remove_database=classmethod(fixtures.ArtifactUploadTests.remove_database.__func__)
-    request=fixtures.ArtifactUploadTests.request
-    bootstrap=fixtures.ArtifactUploadTests.bootstrap
-    login=fixtures.ArtifactUploadTests.login
-    update_user=fixtures.ArtifactUploadTests.update_user
 
+@requires_postgres
+class ImagePipelineTests(ArtifactFixture, unittest.TestCase):
     def setUp(self):
-        fixtures.ArtifactUploadTests.setUp(self)
+        super().setUp()
         self.store=UploadStore(self.root/'artifact-uploads')
         self.host=create_app({'TESTING':False,'BACKEND_AUTHENTICATION_TOKEN':'test-root-token',
             'ARTIFACT_INTAKE_DIRECTORY':str(self.root/'host-incoming'),

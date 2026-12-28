@@ -1,33 +1,15 @@
 """Teardown claims protect assignments; resource metadata is reclaimed atomically."""
 from contextlib import closing
-import ipaddress
-import os
 import unittest
 
-from tests import test_web_database as database
 from heist.platform.challenges import teardown
 
+from tests.fixtures.instance import InstanceFixture
+from tests.fixtures.postgres import requires_postgres
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class TeardownDatabaseTests(unittest.TestCase):
-    setUpClass = classmethod(database.WebDatabaseTests.setUpClass.__func__)
-    tearDownClass = classmethod(database.WebDatabaseTests.tearDownClass.__func__)
-    remove_database = classmethod(database.WebDatabaseTests.remove_database.__func__)
 
-    def setUp(self):
-        database.WebDatabaseTests.setUp(self)
-        self.template = self.sql("INSERT INTO challenge_templates(name,category,difficulty,creator_id) VALUES (%s,'web','easy',%s) RETURNING id", (self.username, self.user_id))[0][0]
-        self.subnet = str(ipaddress.IPv4Network((int(ipaddress.IPv4Address('10.240.0.0'))+16*self.user_id, 28)))
-        self.sql('INSERT INTO challenge_subnets(subnet,available) VALUES (%s,FALSE)', (self.subnet,))
-        self.instance = self.sql("INSERT INTO challenges(challenge_template_id,subnet,lifecycle_state,pre_assigned_user_id) VALUES (%s,%s,'ACTIVE',%s) RETURNING id", (self.template, self.subnet, self.user_id))[0][0]
-
-    def sql(self, statement, arguments=()):
-        with closing(self.psycopg2.connect(**self.settings)) as connection:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(statement, arguments)
-                return cursor.fetchall() if cursor.description else None
-
+@requires_postgres
+class TeardownDatabaseTests(InstanceFixture, unittest.TestCase):
     def test_active_assigned_or_wrong_template_instance_cannot_be_claimed_for_teardown(self):
         with closing(self.psycopg2.connect(**self.settings)) as connection:
             connection.autocommit = True

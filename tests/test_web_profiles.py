@@ -1,28 +1,22 @@
 """Profile authorization and mutations against the real restricted PostgreSQL role."""
 from contextlib import closing
 import io
-import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock
 
-from tests import test_web_auth as auth_tests
 from tests.test_web_media import png
 from heist.security.passwords import verify_password
 
+from tests.fixtures.web import PublicApiFixture
+from tests.fixtures.postgres import requires_postgres
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class ProfileTests(unittest.TestCase):
-    setUpClass = classmethod(auth_tests.PublicAuthenticationTests.setUpClass.__func__)
-    tearDownClass = classmethod(auth_tests.PublicAuthenticationTests.tearDownClass.__func__)
-    remove_database = classmethod(auth_tests.PublicAuthenticationTests.remove_database.__func__)
-    request = auth_tests.PublicAuthenticationTests.request
-    bootstrap = auth_tests.PublicAuthenticationTests.bootstrap
-    login = auth_tests.PublicAuthenticationTests.login
 
+@requires_postgres
+class ProfileTests(PublicApiFixture, unittest.TestCase):
     def setUp(self):
-        auth_tests.PublicAuthenticationTests.setUp(self)
+        super().setUp()
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)

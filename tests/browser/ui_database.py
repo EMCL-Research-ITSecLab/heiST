@@ -23,7 +23,7 @@ from flask import abort, send_from_directory
 from werkzeug.serving import make_server, WSGIRequestHandler
 from heist.api.public import create_app
 from heist.api.public.repository import Repository
-from tests import test_web_database as database_tests
+from tests.fixtures.postgres import DatabaseFixture
 
 
 class QuietHandler(WSGIRequestHandler):
@@ -31,15 +31,22 @@ class QuietHandler(WSGIRequestHandler):
         pass
 
 
-class BrowserDatabaseTests(unittest.TestCase):
-    remove_database = classmethod(database_tests.WebDatabaseTests.remove_database.__func__)
+class ReadOnlyPlatform:
+    def request(self, operation, payload=None):
+        if operation != 'operations':
+            raise AssertionError('Unexpected privileged host operation')
+        return {'success': True, 'data': {'database': 'ready', 'maintenance': False}}
 
+    def close(self):
+        pass
+
+
+class BrowserDatabaseTests(DatabaseFixture, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if os.environ.get('HEIST_BROWSER_DATABASE_TESTS') != '1' or not os.environ.get('TEST_DATABASE_URL'):
             raise RuntimeError('Declare HEIST_BROWSER_DATABASE_TESTS=1 and an isolated TEST_DATABASE_URL')
-        database_tests.WebDatabaseTests.setUpClass.__func__(cls)
-        cls.addClassCleanup(database_tests.WebDatabaseTests.tearDownClass.__func__, cls)
+        super().setUpClass()
         temporary = tempfile.TemporaryDirectory(prefix='heist-browser-postgres-')
         cls.addClassCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -50,13 +57,11 @@ class BrowserDatabaseTests(unittest.TestCase):
         public = subprocess.run(['openssl','x509','-in',str(cert),'-pubkey','-noout'],check=True,capture_output=True).stdout
         der = subprocess.run(['openssl','pkey','-pubin','-outform','DER'],input=public,check=True,capture_output=True).stdout
         pin = base64.b64encode(hashlib.sha256(der).digest()).decode()
-        def forbid_host_operations():
-            raise AssertionError('UI database tests must not contact the privileged host API')
         cls.app = create_app({'WEB_SESSION_SECRET': secrets.token_hex(32), 'DATA_ROOT': str(root/'data'),
                              'LECTURE_SIGNUP_TOKEN':'test-lecture-code','IMPRINT_URL':'https://example.invalid/impressum',
                              'PRIVACY_URL':'https://example.invalid/privacy','TERMS_URL':'https://example.invalid/terms','LEGAL_VERSION':'test-policy-1'},
                              repository_factory=lambda: Repository(lambda: cls.psycopg2.connect(**cls.api_settings)),
-                             internal_client_factory=forbid_host_operations)
+                             internal_client_factory=ReadOnlyPlatform)
         @cls.app.get('/', defaults={'path': ''})
         @cls.app.get('/<path:path>')
         def frontend(path):
@@ -79,7 +84,7 @@ class BrowserDatabaseTests(unittest.TestCase):
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
-        database_tests.WebDatabaseTests.setUp(self)
+        super().setUp()
         with closing(self.psycopg2.connect(**self.settings)) as connection:
             with connection.cursor() as cursor:
                 cursor.execute('UPDATE public.users SET is_admin=true WHERE id=%s',(self.user_id,))
@@ -110,7 +115,7 @@ class BrowserDatabaseTests(unittest.TestCase):
         self.page.get_by_label('Password',exact=True).fill('strong-test-password')
         self.page.get_by_label('Confirm password').fill('strong-test-password')
         self.page.get_by_label('Lecture code').fill('wrong')
-        self.page.locator('input[name=accept_legal]').check()
+        self.page.get_by_role('checkbox', name='I accept', exact=False).check()
         self.page.get_by_role('button',name='Create account',exact=True).click()
         self.page.get_by_text('Invalid lecture code',exact=True).wait_for()
         with closing(self.psycopg2.connect(**self.settings)) as connection:
@@ -124,6 +129,29 @@ class BrowserDatabaseTests(unittest.TestCase):
             with connection.cursor() as cursor:
                 cursor.execute('SELECT a.privacy_url,a.imprint_url,a.terms_url,a.accepted_at IS NOT NULL FROM public.registration_acceptances a JOIN public.users u ON u.id=a.user_id WHERE u.username=%s',(username,))
                 self.assertEqual(cursor.fetchone(),('https://example.invalid/privacy','https://example.invalid/impressum','https://example.invalid/terms',True))
+
+    def test_registration_setting_changes_the_public_landing_page(self):
+        from playwright.sync_api import expect
+
+        self.page.goto(self.origin + '/settings/platform')
+        switch = self.page.get_by_role('switch', name='Allow new registrations')
+        switch.wait_for()
+        self.assertTrue(switch.is_checked())
+        with closing(self.browser.new_context()) as guest:
+            landing = guest.new_page()
+            try:
+                switch.click()
+                expect(switch).not_to_be_checked()
+                landing.goto(self.origin + '/landing')
+                landing.get_by_role('heading', name='heiST', exact=True).wait_for()
+                self.assertEqual(landing.get_by_role('link', name='Create account', exact=True).count(), 0)
+                self.assertEqual(self.sql('SELECT enabled FROM public.web_registration_policy'), [(False,)])
+            finally:
+                if not switch.is_checked():
+                    switch.click()
+                    expect(switch).to_be_checked()
+            landing.reload()
+            landing.get_by_role('main').get_by_role('link', name='Create account', exact=True).wait_for()
 
     def test_login_uses_secure_persistent_session_and_logout_revokes_it(self):
         cookies = self.context.cookies()
@@ -188,7 +216,10 @@ class BrowserDatabaseTests(unittest.TestCase):
             # In-process WSGI for the internal boundary, real SQL and real web HTTPS.
             # Production TLS transport is verified separately; no VM calls are allowed.
             def request(bridge,operation,payload=None):
-                if operation not in ('admin_users','admin_user_change'):raise AssertionError('Unexpected privileged operation')
+                if operation == 'operations':
+                    return ReadOnlyPlatform().request(operation)
+                if operation not in ('admin_users', 'admin_user_change'):
+                    raise AssertionError('Unexpected privileged host operation')
                 method,path,_=OPERATIONS[operation]
                 with platform.test_client() as client:
                     response=client.open(path,method=method,base_url='https://localhost',json=payload,

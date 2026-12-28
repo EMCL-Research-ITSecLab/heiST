@@ -1,5 +1,5 @@
 import os
-import subprocess
+from pathlib import Path
 import time
 
 
@@ -13,7 +13,6 @@ from heist.infrastructure.proxmox.client import (
     vm_is_stopped_api_call,
     detach_network_device_api_call,
     convert_vm_to_template_api_call,
-    delete_vm_api_call
 )
 
 PROXMOX_STORAGE_BASE_DIR = "/var/lib/vz/import"
@@ -43,6 +42,8 @@ def import_machine_templates(challenge_template_id, db_conn, ip_pool, *, mark_re
 
         print(f"[Info] Fetching machine templates for challenge {challenge_template_id}", flush=True)
         fetch_machine_templates(challenge_template, db_conn)
+        if not challenge_template.machine_templates:
+            raise ValueError("A challenge needs a machine template before it can be imported")
         print(f"[Info] Successfully fetched {len(challenge_template.machine_templates)} machine templates", flush=True)
     except Exception as e:
         print(f"[Error] Failed to fetch challenge template: {e}", flush=True)
@@ -55,7 +56,7 @@ def import_machine_templates(challenge_template_id, db_conn, ip_pool, *, mark_re
         print(f"[Info] Configuring VMs for challenge {challenge_template_id}", flush=True)
         configure_vms(challenge_template, ip_pool)
 
-        print(f"[Info] Converting machine template VMs to Proxmox templates", flush=True)
+        print("[Info] Converting machine template VMs to Proxmox templates", flush=True)
         convert_machine_template_vms_to_templates(challenge_template)
 
         if mark_ready:
@@ -111,7 +112,6 @@ def fetch_machine_templates(challenge_template, db_conn):
         for machine_template_id, proxmox_filename, cores, ram_gb, guest_os in cursor.fetchall():
             print(f"[Debug] Processing machine template {machine_template_id} (guest_os={guest_os})", flush=True)
 
-            from pathlib import Path
             if not isinstance(proxmox_filename, str) or Path(proxmox_filename).name != proxmox_filename or not proxmox_filename.endswith('.ova'):
                 raise ValueError('Invalid managed image filename')
             disk_file_path = os.path.join(PROXMOX_STORAGE_BASE_DIR, proxmox_filename)
@@ -125,9 +125,6 @@ def fetch_machine_templates(challenge_template, db_conn):
             if not os.path.isfile(disk_file_path):
                 print(f"[Error] Disk file path is not a file: {disk_file_path}", flush=True)
                 raise ValueError(f"Disk file path {disk_file_path} is not a file.")
-            if not disk_file_path.endswith('.ova'):
-                print(f"[Error] Disk file path is not a supported OVA: {disk_file_path}", flush=True)
-                raise ValueError(f"Disk file path {disk_file_path} is not a supported OVA file.")
 
             print(f"[Info] Creating machine template {machine_template_id} with {cores} cores, {ram_gb}GB RAM", flush=True)
             print(f"[Debug] Disk file: {disk_file_path}", flush=True)
@@ -359,7 +356,7 @@ def install_wazuh_linux(machine_template, allocated_ip,timeout=600):
                     capture_output=True,
                     timeout=_FAST_TIMEOUT,
                 )
-                if flag_result.exit_code == 0 and timer_result.stdout.strip() == "active":
+                if flag_result.exit_code == 0 and timer_result.exit_code == 0 and timer_result.stdout.strip() == "active":
                     time.sleep(15)  # stability buffer
                     print(f"[Info] Linux setup complete on VM {machine_template.id}", flush=True)
                     return

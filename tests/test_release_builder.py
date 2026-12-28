@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from tools.build import release
 from tools.build.release import deploy_ref, migration_chain, prepare, wheelhouse
 from tools.build.release_remote import ARTIFACTS, PREFLIGHT, copy_release, read_receipt, remote_action
 
@@ -128,6 +129,102 @@ class ReleaseBuilderTests(unittest.TestCase):
         self.assertEqual({path.name for path in output.iterdir()}, {pip.name, gunicorn.name})
         with self.assertRaises(FileExistsError):
             wheelhouse(self.root, [gunicorn.parent, pip.parent], output)
+
+    def build_fixture(self):
+        version = '0.4.0-rc.7'
+        self.write('releases/migrations/0001_base.sql', 'SELECT 1;')
+        self.write(f'releases/{version}.json', json.dumps({'schema': 3, 'version': version,
+                                                         'migrations': migration_chain(self.root)}))
+        self.write('pyproject.toml', f'[project]\nversion = "{version}"\n')
+        self.write('deploy/web/requirements.txt', 'gunicorn==26.2.0\npip==24.0\n')
+        self.git('init', '-q')
+        self.git('add', '.')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Fixture release')
+        self.make_wheel('wheel-cache', 'pip', '24.0')
+        return version, self.make_wheel('wheel-cache', 'gunicorn', '26.2.0')
+
+    def test_build_receipt_binds_promoted_outputs_to_commit_manifest_and_wheel(self):
+        version, wheel = self.build_fixture()
+        self.write('.git/info/exclude', 'wheel-cache/\n')
+        payloads = {name: name.encode() * 2 for name in ARTIFACTS}
+        real_run = subprocess.run
+        def runtime(root, wheels, output):
+            self.assertEqual(root, self.root)
+            self.assertEqual((wheels / wheel.name).read_bytes(), wheel.read_bytes())
+            self.assertTrue((wheels / 'pip-24.0-py3-none-any.whl').is_file())
+            output.write_bytes(payloads[output.name])
+
+        def frontend(argv, **kwargs):
+            self.assertEqual(kwargs, {'cwd': self.root, 'check': True})
+            self.assertEqual(argv[1:4], ['-m', 'tools.frontend', '--output'])
+            path = Path(argv[-1])
+            path.write_bytes(payloads[path.name])
+
+        with TemporaryDirectory() as destination:
+            output = Path(destination) / 'published'
+            with patch.object(release, 'build_runtime', side_effect=runtime), patch.object(release.subprocess, 'run', side_effect=frontend) as run:
+                # The Git helper also uses subprocess.run. Delegate those local Git calls.
+                def run_boundary(argv, **kwargs):
+                    if argv[0] == 'git':
+                        return real_run(argv, **kwargs)
+                    return frontend(argv, **kwargs)
+                run.side_effect = run_boundary
+                release.build(self.root, version, [wheel.parent], output)
+                self.assertTrue(any(entry.args[0][1:3] == ['-m', 'tools.frontend'] for entry in run.call_args_list))
+            receipt = read_receipt(output)
+            self.assertEqual(receipt['source_commit'], self.git('rev-parse', 'HEAD'))
+            self.assertEqual(receipt['manifest_sha256'], sha256((self.root / receipt['manifest']).read_bytes()).hexdigest())
+            self.assertEqual(receipt['artifacts'], {name: sha256(value).hexdigest() for name, value in payloads.items()})
+            self.assertEqual({path.name for path in output.iterdir()}, {*ARTIFACTS, 'build.json'})
+            self.assertEqual(output.stat().st_mode & 0o777, 0o700)
+
+    def test_builder_refuses_dirty_source_and_artifacts_inside_checkout(self):
+        version, wheel = self.build_fixture()
+        self.write('.git/info/exclude', 'wheel-cache/\n')
+        with self.assertRaisesRegex(ValueError, 'outside the source checkout'):
+            release.build(self.root, version, [wheel.parent], self.root / 'out')
+        self.write('untracked', 'fixture change')
+        with self.assertRaisesRegex(ValueError, 'clean checkout'):
+            release.build(self.root, version, [wheel.parent], self.root / 'out')
+
+    def test_builder_cleans_stage_if_runtime_or_promotion_fails(self):
+        version, wheel = self.build_fixture()
+        self.write('.git/info/exclude', 'wheel-cache/\n')
+        real_run = subprocess.run
+        def runtime(root, wheels, output):
+            output.write_bytes(b'fixture-runtime')
+
+        def run_boundary(argv, **kwargs):
+            if argv[0] == 'git':
+                return real_run(argv, **kwargs)
+            Path(argv[-1]).write_bytes(b'fixture-ui')
+
+        for failure, context in (
+            ('fixture build error', patch.object(release, 'build_runtime', side_effect=OSError('fixture build error'))),
+            ('fixture rename error', patch.object(Path, 'rename', side_effect=OSError('fixture rename error'))),
+        ):
+            with self.subTest(failure=failure), TemporaryDirectory() as destination:
+                output = Path(destination) / 'published'
+                with (
+                    patch.object(release, 'build_runtime', side_effect=runtime),
+                    patch.object(release.subprocess, 'run', side_effect=run_boundary),
+                    context,
+                    self.assertRaisesRegex(OSError, failure),
+                ):
+                    release.build(self.root, version, [wheel.parent], output)
+                self.assertFalse(output.exists())
+                self.assertEqual(list(Path(destination).iterdir()), [])
+
+    def test_wheelhouse_refuses_symlinks_and_oversize_inputs(self):
+        self.write('deploy/web/requirements.txt', 'gunicorn==26.2.0\npip==24.0\n')
+        wheel = self.make_wheel('cache', 'gunicorn', '26.2.0')
+        folder = self.root / 'other'
+        folder.mkdir()
+        (folder / wheel.name).symlink_to(wheel)
+        with self.assertRaisesRegex(ValueError, 'regular wheel file'):
+            release.wheel_sources(self.root, [folder])
+        with patch.object(release, 'MAX_BYTES', 10), self.assertRaisesRegex(ValueError, 'exceeds size limit'):
+            release.wheel_sources(self.root, [wheel.parent])
 
     def test_copy_bundles_recorded_commit_and_rejects_damaged_artifacts(self):
         version = '0.4.0-rc.6'

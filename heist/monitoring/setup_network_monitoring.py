@@ -107,6 +107,7 @@ def install_local_packages():
         "curl",
         "jq",
         "tcpdump",
+        "zstd",
         "python3-requests",
         "python3-yaml"
     ]
@@ -1711,26 +1712,24 @@ def setup_vector():
     """Install and configure Vector for log aggregation"""
     log_section("Setting up Vector")
 
-    vector_commands = [
-        "curl -L https://setup.vector.dev | bash",
-        "apt-get update",
-        "apt-get install -y vector",
-        f"cp -r {VECTOR_SETUP_DIR}/. {VECTOR_DIR}/",
-        f"{sys.executable} -m monitoring.vector.configure_vector"
-    ]
-
-    for cmd in vector_commands:
-        exit_code = run_cmd_with_realtime_output(cmd, shell=True, check=True)
+    run_cmd_with_realtime_output(
+        ["bash", "-o", "pipefail", "-c", "curl -fsSL https://setup.vector.dev | bash"],
+        check=True,
+    )
+    run_cmd_with_realtime_output(["apt-get", "update"], check=True)
+    run_cmd_with_realtime_output(["apt-get", "install", "-y", "vector"], check=True)
+    run_cmd_with_realtime_output([
+        sys.executable, "-m", "heist.monitoring.vector.configure_vector",
+        "--source", str(Path(VECTOR_SETUP_DIR) / "config"),
+    ], check=True, env={**os.environ, "VECTOR_DIR": VECTOR_DIR})
 
     log_info("Set Vector Checkpoint Permissions")
-    commands = [
-        "mkdir -p /var/lib/vector",
-        "chown -R vector:vector /var/lib/vector",
-        "chmod 755 /var/lib/vector"
-    ]
-
-    for cmd in commands:
-        exit_code = run_cmd_with_realtime_output(cmd, shell=True, check=True)
+    for command in (
+        ["mkdir", "-p", "/var/lib/vector"],
+        ["chown", "-R", "vector:vector", "/var/lib/vector"],
+        ["chmod", "755", "/var/lib/vector"],
+    ):
+        run_cmd_with_realtime_output(command, check=True)
 
     log_success("Vector configured")
 

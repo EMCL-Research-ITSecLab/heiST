@@ -1,22 +1,18 @@
 """Real assignment/expiry locking; no firewall or live student data is touched."""
 from contextlib import closing
-import os
 import unittest
 from unittest.mock import Mock, patch
 
 from heist.platform.challenges import expiry, stop
-from tests import test_teardown_database as fixtures
+
+from tests.fixtures.instance import InstanceFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class ExpiryTests(unittest.TestCase):
-    setUpClass = classmethod(fixtures.TeardownDatabaseTests.setUpClass.__func__)
-    tearDownClass = classmethod(fixtures.TeardownDatabaseTests.tearDownClass.__func__)
-    remove_database = classmethod(fixtures.TeardownDatabaseTests.remove_database.__func__)
-    sql = fixtures.TeardownDatabaseTests.sql
-
+@requires_postgres
+class ExpiryTests(InstanceFixture, unittest.TestCase):
     def setUp(self):
-        fixtures.TeardownDatabaseTests.setUp(self)
+        super().setUp()
         self.sql('UPDATE users SET running_challenge=%s WHERE id=%s', (self.instance, self.user_id))
         self.sql("UPDATE challenges SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 minute' WHERE id=%s", (self.instance,))
 

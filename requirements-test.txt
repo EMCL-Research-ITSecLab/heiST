@@ -8,3 +8,6 @@ tenacity>=9,<10
 PyYAML>=6,<7
 scapy>=2.6,<3
 gunicorn==26.2.0
+
+# Interactive configuration wizard tests.
+rich>=13.7,<15

@@ -1,12 +1,13 @@
 """Administrator routes tested with actual role changes and persistent writes."""
-import os
 import unittest
 from unittest.mock import Mock
-from tests import test_web_auth as authentication
+
+from tests.fixtures.web import PublicApiFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class AdministrationTests(unittest.TestCase):
+@requires_postgres
+class AdministrationTests(PublicApiFixture, unittest.TestCase):
     def test_management_reads_and_actions_validate_scope_preview_and_current_role(self):
         paths=('admin/overview','admin/audit','admin/jobs/user/123','admin/instances/3/preview?action=reboot&machine_id=4')
         for path in paths:self.assertEqual(self.request(path).status_code,401)
@@ -24,16 +25,9 @@ class AdministrationTests(unittest.TestCase):
         self.assertEqual(self.request('admin/jobs/host/123').status_code,400)
         self.assertEqual(self.request('admin/pools/1','POST',json={'enabled':True,'size':11,'expected_revision':0}).status_code,400)
         self.platform.request.assert_not_called()
-    setUpClass = classmethod(authentication.PublicAuthenticationTests.setUpClass.__func__)
-    tearDownClass = classmethod(authentication.PublicAuthenticationTests.tearDownClass.__func__)
-    remove_database = classmethod(authentication.PublicAuthenticationTests.remove_database.__func__)
-    request = authentication.PublicAuthenticationTests.request
-    bootstrap = authentication.PublicAuthenticationTests.bootstrap
-    login = authentication.PublicAuthenticationTests.login
-    update_user = authentication.PublicAuthenticationTests.update_user
 
     def setUp(self):
-        authentication.PublicAuthenticationTests.setUp(self)
+        super().setUp()
         self.platform = Mock()
         self.app.extensions['internal_client_factory'] = lambda: self.platform
 

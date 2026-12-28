@@ -21,25 +21,50 @@ class LayoutTests(BrowserFixture):
         self.page.evaluate('document.fonts.ready')
 
     def test_populated_pages_fit_phone_tablet_desktop_in_both_themes(self):
-        paths = ['/landing', '/dashboard', '/explore', '/challenge?id=4', '/profile', '/manage-ctf', '/create-ctf', '/upload-diskfile', '/operations', '/operations?tab=health', '/operations?tab=jobs', '/operations?tab=capacity', '/operations?tab=data', '/operations?tab=audit', '/impressum', '/privacy-policy', '/terms-of-service', '/signup', '/login', '/activity', '/badges', '/announcements', '/manage-announcements', '/manage-users', '/manage-instances', '/profile/investigator', '/404', '/reset-password']
-        for width in (320, 390, 768, 1024, 1440):
-            self.page.set_viewport_size({'width': width, 'height': 900})
-            for theme in ('light', 'dark'):
-                self.page.evaluate("(theme) => localStorage.setItem('heist-theme', theme)", theme) if self.page.url.startswith(self.origin) else None
-                for path in paths:
-                    with self.subTest(width=width, theme=theme, path=path):
-                        self.role='guest' if path in ('/signup','/login','/landing','/404') else 'admin'
-                        self.password_change=path=='/reset-password'
-                        self.settled(path)
-                        # Theme is applied by the app on a full document load.
-                        self.page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; document.documentElement.classList.toggle('dark', theme === 'dark'); }", theme)
-                        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
-                        self.assertEqual(self.page.get_by_role('main').get_by_role('heading', level=1).count(), 1)
-                        self.assertEqual(self.page.locator('main [role=alert]').count(), 0)
-                        for image in self.page.locator('img:visible').all():
-                            image.scroll_into_view_if_needed()
-                            self.page.wait_for_function('(image) => image.complete', arg=image.element_handle())
-                            self.assertGreater(image.evaluate('(image) => image.naturalWidth'), 0)
+        pages = {
+            'guest': ('/landing', '/impressum', '/privacy-policy', '/terms-of-service',
+                      '/signup', '/login', '/404'),
+            'student': ('/dashboard', '/explore', '/challenge?id=4', '/profile', '/activity',
+                        '/badges', '/announcements', '/profile/investigator', '/reset-password'),
+            'admin': ('/manage-ctf', '/create-ctf', '/upload-diskfile', '/operations',
+                      '/monitoring', '/monitoring/host-activity', '/operations?tab=jobs',
+                      '/operations?tab=capacity', '/operations?tab=data', '/operations?tab=audit',
+                      '/manage-announcements', '/settings/access', '/settings/research',
+                      '/settings/pools', '/settings/platform', '/manage-instances',
+                      '/manage-instances/101/monitoring/host-activity'),
+            'research_viewer': ('/research-attempts', '/research-attempts/91',
+                                '/research-attempts/91/monitoring?view=host-events'),
+        }
+        widths = (320, 390, 768, 1024, 1440)
+        for role, paths in pages.items():
+            self.role = role
+            for path in paths:
+                self.password_change = path == '/reset-password'
+                with self.subTest(role=role, path=path):
+                    self.settled(path)
+                    self.assertEqual(self.page.get_by_role('main').get_by_role('heading', level=1).count(), 1)
+                    self.assertEqual(self.page.locator('main [role=alert]').count(), 0)
+                    failed_images = self.page.locator('img:visible').evaluate_all("""
+                        async (images) => {
+                            const outcomes = await Promise.allSettled(images.map(image => {
+                                image.loading = 'eager';
+                                return image.decode();
+                            }));
+                            return images.filter((_, index) => outcomes[index].status === 'rejected')
+                                .map(image => image.getAttribute('src'));
+                        }
+                    """)
+                    self.assertEqual(failed_images, [])
+                    for theme in ('light', 'dark'):
+                        if self.page.locator('html').get_attribute('data-theme') != theme:
+                            self.page.get_by_role('button', name=f'Use {theme} theme').click()
+                        self.page.wait_for_function(
+                            "theme => document.documentElement.dataset.theme === theme", arg=theme)
+                        for width in widths:
+                            with self.subTest(theme=theme, viewport=width):
+                                self.page.set_viewport_size({'width': width, 'height': 900})
+                                self.assertLessEqual(
+                                    self.page.evaluate('document.documentElement.scrollWidth'), width)
 
     def test_maximum_length_names_and_unbroken_descriptions_do_not_escape_mobile_cards(self):
         long_name = 'W'*100

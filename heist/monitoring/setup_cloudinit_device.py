@@ -3,21 +3,24 @@ Network Bridge Configuration Script
 Creates and configures a bridge interface for cloud-init VM networks
 """
 
-import subprocess
 import os
 import sys
 import argparse
 import ipaddress
+import re
 from heist.environment import load_installer_env as load_dotenv
 sys.stdout.reconfigure(line_buffering=True)
 
 # Load environment variables
 load_dotenv()
-IPTABLES_FILE = os.getenv("IPTABLES_FILE","/etc/iptables-backend/iptables.sh")
+IPTABLES_FILE = os.getenv("IPTABLES_FILE", "/etc/iptables-backend/iptables.sh")
+INTERFACES_FILE = "/etc/network/interfaces"
+SYSCTL_FILE = "/etc/sysctl.d/99-sysctl.conf"
 
+from heist.monitoring.utils import script_helper
 from heist.monitoring.utils.script_helper import (
-    log_info, log_debug, log_error, log_warning, log_success, log_section,
-    run_cmd, Timer, time_function, DEBUG_MODE
+    log_info, log_error, log_warning, log_success, log_section,
+    run_cmd, Timer, time_function
 )
 
 # Configuration Constants
@@ -29,16 +32,19 @@ TARGET_NETWORK = os.getenv("CLOUD_INIT_NETWORK_SUBNET", "10.32.0.0/20")
 
 def check_bridge_exists():
     """Verify if bridge interface already exists in system"""
-    result = run_cmd(f'ip link show {BRIDGE_NAME}', check=False, shell=True)
+    result = run_cmd(['ip', 'link', 'show', 'dev', BRIDGE_NAME], check=False)
     return result.returncode == 0
 
 
 def check_config_exists():
     """Check if bridge configuration exists in network interfaces file"""
     try:
-        with open('/etc/network/interfaces', 'r') as f:
-            content = f.read()
-            return BRIDGE_NAME in content
+        with open(INTERFACES_FILE, 'r') as f:
+            for line in f:
+                fields = line.partition('#')[0].split()
+                if fields[:2] == ['iface', BRIDGE_NAME]:
+                    return True
+            return False
     except FileNotFoundError:
         log_warning("Network interfaces file not found")
         return False
@@ -53,13 +59,13 @@ def create_bridge_temp():
     log_section("Creating temporary bridge interface")
 
     commands = [
-        f'ip link add name {BRIDGE_NAME} type bridge',
-        f'ip link set dev {BRIDGE_NAME} up',
-        f'ip address add {BRIDGE_IP}/{BRIDGE_CIDR} dev {BRIDGE_NAME}'
+        ['ip', 'link', 'add', 'name', BRIDGE_NAME, 'type', 'bridge'],
+        ['ip', 'link', 'set', 'dev', BRIDGE_NAME, 'up'],
+        ['ip', 'address', 'add', f'{BRIDGE_IP}/{BRIDGE_CIDR}', 'dev', BRIDGE_NAME],
     ]
 
     for cmd in commands:
-        result = run_cmd(cmd, shell=True)
+        result = run_cmd(cmd, check=False)
         if result.returncode != 0:
             log_error(f"Failed to execute: {cmd}")
             raise RuntimeError(f"Bridge creation failed at step: {cmd}")
@@ -78,13 +84,13 @@ def enable_ip_forwarding():
         log_warning("Failed to enable IP forwarding temporarily")
 
     # Enable permanently
-    sysctl_conf = '/etc/sysctl.d/99-sysctl.conf'
     try:
-        with open(sysctl_conf, 'r') as f:
+        with open(SYSCTL_FILE, 'r') as f:
             content = f.read()
 
-        if 'net.ipv4.ip_forward=1' not in content:
-            with open(sysctl_conf, 'a') as f:
+        assignments = re.findall(r"^\s*net\.ipv4\.ip_forward\s*=\s*([01])\s*(?:#.*)?$", content, re.MULTILINE)
+        if not assignments or assignments[-1] != "1":
+            with open(SYSCTL_FILE, 'a') as f:
                 f.write('\nnet.ipv4.ip_forward=1\n')
             log_success("Permanently enabled IP forwarding")
         else:
@@ -106,7 +112,7 @@ def setup_nat_and_firewall():
     ]
 
     for rule in rules:
-        result = run_cmd(rule, check=False, shell=True)
+        result = run_cmd(rule.split(), check=False)
         if result.returncode != 0:
             log_warning(f"Failed to set up rule: {rule}")
         else:
@@ -136,15 +142,12 @@ iface {BRIDGE_NAME} inet static
 '''
 
     try:
-        with open('/etc/network/interfaces', 'a') as f:
+        with open(INTERFACES_FILE, 'a') as f:
             f.write(config_content)
         log_success("Successfully updated network interfaces file")
     except PermissionError:
-        log_warning("Insufficient permissions, using sudo to append configuration")
-        result = run_cmd(f'echo "{config_content}" >> /etc/network/interfaces', check=False, shell=True)
-        if result.returncode != 0:
-            log_error("Failed to update network interfaces file even with sudo")
-            raise
+        log_error(f"Permission denied writing {INTERFACES_FILE}")
+        raise
 
 
 @time_function
@@ -152,9 +155,11 @@ def validate_configuration():
     """Validate the current configuration parameters"""
     log_section("Validating configuration parameters")
 
-    # Validate IP address format
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}", BRIDGE_NAME):
+        raise ValueError(f"Invalid bridge name: {BRIDGE_NAME}")
+
     try:
-        ipaddress.IPv4Address(BRIDGE_IP.split('/')[0])
+        bridge_ip = ipaddress.IPv4Address(BRIDGE_IP)
     except ipaddress.AddressValueError:
         raise ValueError(f"Invalid bridge IP address: {BRIDGE_IP}")
 
@@ -168,9 +173,12 @@ def validate_configuration():
 
     # Validate target network
     try:
-        ipaddress.IPv4Network(TARGET_NETWORK, strict=False)
-    except ipaddress.NetmaskValueError:
+        target = ipaddress.IPv4Network(TARGET_NETWORK, strict=True)
+    except ValueError:
         raise ValueError(f"Invalid target network: {TARGET_NETWORK}")
+
+    if ipaddress.IPv4Network((bridge_ip, cidr), strict=False) != target:
+        raise ValueError("Bridge address and prefix must match the configured VM network")
 
     log_success("Configuration validation passed")
 
@@ -178,13 +186,11 @@ def validate_configuration():
 @time_function
 def main():
     """Main execution function"""
-    global DEBUG_MODE
-
     parser = argparse.ArgumentParser(description="Network Bridge Configuration Script")
     parser.add_argument("-d", "--debug", action="store_true", help="Enable debug output")
     args = parser.parse_args()
 
-    DEBUG_MODE = args.debug
+    script_helper.DEBUG_MODE = args.debug
 
     log_section(f"Creating Cloud-Init bridge: {BRIDGE_NAME}")
 

@@ -8,23 +8,23 @@ import os
 import sys
 import time
 import argparse
+from io import StringIO
 from pathlib import Path
-from typing import List, Tuple, Dict
+from typing import List, Tuple
+from dotenv import dotenv_values
 from heist.environment import load_installer_env as load_dotenv, environment_file
+from heist.files import write_file
 sys.stdout.reconfigure(line_buffering=True)
 
 # Load environment variables
 load_dotenv()
-MONITORING_FILES_DIR = os.getenv("MONITORING_FILES_DIR", "/root/heiST/heist/monitoring")
-UTILS_DIR = f"{MONITORING_FILES_DIR}/utils"
+MONITORING_FILES_DIR = os.getenv("MONITORING_FILES_DIR", str(Path(__file__).resolve().parents[1] / "monitoring"))
 
 # Import the script_helper module
 from heist.monitoring.utils.script_helper import (
     log_info, log_debug, log_error, log_warning, log_success, log_section,
-    run_cmd, run_cmd_with_realtime_output, Timer, time_function, DEBUG_MODE
+    run_cmd_with_realtime_output, Timer, time_function, DEBUG_MODE
 )
-
-MONITORING_FILES_DIR = os.getenv("MONITORING_FILES_DIR", "/root/heiST/heist/monitoring")
 
 # ===== ENVIRONMENT VARIABLES CONFIGURATION =====
 ENV_VARIABLES = [
@@ -53,12 +53,13 @@ ENV_VARIABLES = [
     "MONITORING_FILES_DIR", "BACKEND_FILES_DIR", "WAZUH_FILE_DIR",
     "SURICATA_FILES_DIR", "SURICATA_RULES_DIR", "SURICATA_LOG_DIR","VECTOR_FILES_DIR",
     "VECTOR_DIR", "LOGROTATE_CONFIG_DIR","SSL_TLS_CERTS_DIR", "DNSMASQ_BACKEND_DIR",
-    "ZEEK_SITE_DIR", "CLICKHOUSE_SQL_DIR", "PVE_EXPORTER_DIR", "IPTABLES_FILE"
+    "ZEEK_SITE_DIR", "CLICKHOUSE_SQL_DIR", "PVE_EXPORTER_DIR", "IPTABLES_FILE",
 
     # Wazuh Configuration
     "WAZUH_API_USER", "WAZUH_API_PASSWORD", "WAZUH_DASHBOARD_USER",
     "WAZUH_DASHBOARD_PASSWORD", "WAZUH_INDEXER_USER", "WAZUH_INDEXER_PASSWORD",
     "WAZUH_REGISTRATION_PORT", "WAZUH_COMMUNICATION_PORT", "WAZUH_ENROLLMENT_PASSWORD",
+    "WAZUH_MANAGER_PORT", "WAZUH_API_PORT",
 
     # Logrotate Configuration
     "ROTATE_DAYS", "PCAP_ROTATION_INTERVAL",
@@ -76,23 +77,9 @@ ENV_VARIABLES = [
 
 # ===== GRAFANA ENVIRONMENT VARIABLES =====
 GRAFANA_ENV_VARIABLES = [
-    # Grafana core configuration
     "MONITORING_HOST", "GRAFANA_PORT", "GRAFANA_USER", "GRAFANA_PASSWORD",
-    "PROMETHEUS_PORT", "GRAFANA_FILES_SETUP_DIR",
-    "PROXMOX_SSH_KEYFILE", "GRAFANA_FILES_DIR",
-
-    # Wazuh configuration
-    "WAZUH_MANAGER_PORT", "WAZUH_INDEXER_USER", "WAZUH_INDEXER_PASSWORD",
-
-    # ClickHouse configuration
-    "CLICKHOUSE_HTTPS_PORT", "CLICKHOUSE_NATIVE_PORT",
-    "CLICKHOUSE_USER", "CLICKHOUSE_PASSWORD",
-
-    # SSL/TLS
-    "SSL_TLS_CERTS_DIR",
-
-    # Misc (SSH credentials for remote actions)
-    "MONITORING_VM_USER", "MONITORING_VM_PASSWORD"
+    "GRAFANA_CA_FILE", "GRAFANA_PINNED_CERTIFICATE_FILE", "PROMETHEUS_PORT",
+    "GRAFANA_FILES_SETUP_DIR", "SSL_TLS_CERTS_DIR", "MONITORING_VM_USER",
 ]
 
 # ===== VECTOR ENVIRONMENT VARIABLES =====
@@ -132,7 +119,8 @@ SCRIPTS = [
     {
         "name": "Configure Grafana",
         "path": f"{MONITORING_FILES_DIR}/grafana/configure_grafana.py",
-        "description": "Configures Grafana Dashboards and Datasources"
+        "description": "Installs Grafana TLS and the heiST infrastructure dashboards",
+        "arguments": ("--bootstrap",)
     },
     {
         "name": "Setup Wazuh",
@@ -164,251 +152,89 @@ SCRIPTS = [
 
 # ===== ENVIRONMENT VARIABLES MANAGEMENT =====
 
-def extract_env_variables() -> Dict[str, str]:
-    """
-    Extract environment variables from current environment
-    Returns: Dictionary of variable names and their values
-    """
-    env_vars = {}
-
-    for var_name in ENV_VARIABLES:
-        value = os.getenv(var_name)
-        if value is not None:
-            env_vars[var_name] = value
-            log_debug(f"Found environment variable: {var_name}={value}")
+def settings_from_environment(keys):
+    values = {}
+    for key in keys:
+        value = os.getenv(key)
+        if value is None:
+            log_warning(f"Environment variable not set: {key}")
         else:
-            log_warning(f"Environment variable not set: {var_name}")
+            values[key] = value
+            log_debug(f"Environment variable available: {key}")
+    return values
 
-    return env_vars
+
+def env_lines(values):
+    lines = []
+    for key, value in values.items():
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        escaped = escaped.replace("\r", "\\r").replace("\n", "\\n")
+        lines.append(f'{key}="{escaped}"\n')
+    return "".join(lines)
 
 
-def create_env_file(env_vars: Dict[str, str], target_path: str) -> bool:
-    """
-    Create a new .env file with the extracted environment variables
-    """
+def create_env_file(env_vars, target_path):
+    """Write all selected settings to a private file."""
+    path = Path(target_path) / ".env"
     try:
-        env_file_path = Path(target_path) / ".env"
-
-        # Create directory if it doesn't exist
-        env_file_path.parent.mkdir(parents=True, exist_ok=True)
-
-        with open(env_file_path, 'w') as f:
-            f.write("# Environment variables for heiST Monitoring\n")
-            f.write("# Generated by orchestration script\n\n")
-
-            # Write variables in organized sections
-            sections = {
-                "PROXMOX CONFIGURATION": [
-                    "PROXMOX_HOST", "PROXMOX_USER", "PROXMOX_PASSWORD", "PROXMOX_HOSTNAME",
-                    "PROXMOX_EXTERNAL_IP", "PROXMOX_INTERNAL_IP", "PROXMOX_LVM_STORAGE", "PROXMOX_SSH_KEYFILE",
-                    "PROXMOX_EXPORTER_TOKEN_NAME"
-                ],
-                "VM CONFIGURATION": [
-                    "MONITORING_VM_ID", "MONITORING_VM_NAME", "MONITORING_VM_MAC_ADDRESS",
-                    "MONITORING_VM_MEMORY", "MONITORING_VM_CORES", "MONITORING_VM_DISK",
-                    "MONITORING_HOST", "MONITORING_VM_USER", "MONITORING_VM_PASSWORD",
-                    "WEBSERVER_HOST", "DATABASE_HOST"
-                ],
-                "NETWORK CONFIGURATION": [
-                    "BACKEND_NETWORK_SUBNET", "BACKEND_NETWORK_ROUTER", "BACKEND_NETWORK_DEVICE",
-                    "MONITORING_VPN_INTERFACE", "MONITORING_DMZ_INTERFACE",
-                    "WAZUH_NETWORK_DEVICE", "WAZUH_NETWORK_DEVICE_IPV6", "WAZUH_NETWORK_DEVICE_CIDR",
-                    "WAZUH_NETWORK_SUBNET", "WAZUH_MANAGER_IPV6",
-                    "CLOUD_INIT_NETWORK_DEVICE", "CLOUD_INIT_NETWORK_DEVICE_IP",
-                    "CLOUD_INIT_NETWORK_DEVICE_CIDR", "CLOUD_INIT_NETWORK_SUBNET",
-                    "CHALLENGES_ROOT_SUBNET", "MONITORING_DNS"
-                ],
-                "DIRECTORY PATHS": [
-                    "MONITORING_FILES_DIR", "BACKEND_FILES_DIR", "WAZUH_FILE_DIR",
-                    "SURICATA_FILES_DIR", "SURICATA_RULES_DIR", "SURICATA_LOG_DIR",
-                    "VECTOR_FILES_DIR", "VECTOR_DIR", "LOGROTATE_CONFIG_DIR",
-                    "SSL_TLS_CERTS_DIR", "DNSMASQ_BACKEND_DIR",
-                    "ZEEK_SITE_DIR", "CLICKHOUSE_SQL_DIR", "PVE_EXPORTER_DIR", "GRAFANA_FILES_SETUP_DIR", "GRAFANA_FILES_DIR", "IPTABLES_FILE"
-                ],
-                "WAZUH CONFIGURATION": [
-                    "WAZUH_API_USER", "WAZUH_API_PASSWORD", "WAZUH_DASHBOARD_USER",
-                    "WAZUH_DASHBOARD_PASSWORD", "WAZUH_INDEXER_USER", "WAZUH_INDEXER_PASSWORD",
-                    "WAZUH_REGISTRATION_PORT", "WAZUH_COMMUNICATION_PORT", "WAZUH_MANAGER_PORT", "WAZUH_API_PORT", "WAZUH_ENROLLMENT_PASSWORD"
-                ],
-                "LOGROTATE CONFIGURATION": [
-                    "LOGROTATE_CONFIG_DIR", "ROTATE_DAYS", "PCAP_ROTATION_INTERVAL"
-                ],
-                "SERVICE PORTS": [
-                    "MONITORING_VM_EXPORTER_PORT", "WEBSERVER_VM_EXPORTER_PORT",
-                    "DATABASE_VM_EXPORTER_PORT", "PROXMOX_PORT", "PROXMOX_EXPORTER_PORT",
-                    "POSTGRES_EXPORTER_PORT", "WEBSERVER_APACHE_EXPORTER_PORT", "PROMETHEUS_PORT", "DATABASE_PORT",
-                    "BANNER_SERVER_PORT", "CLICKHOUSE_HTTPS_PORT", "CLICKHOUSE_NATIVE_PORT", "PROXMOX_NODE_EXPORTER_PORT"
-                ],
-                "GRAFANA CONFIGURATION": [
-                    "GRAFANA_USER","GRAFANA_PASSWORD",
-                    "GRAFANA_PORT"
-                ],
-                "CLICKHOUSE CONFIGURATION": [
-                    "CLICKHOUSE_USER", "CLICKHOUSE_PASSWORD"
-                ],
-                "DATABASE & AUTHENTICATION": [
-                    "POSTGRES_EXPORTER_PASSWORD", "UBUNTU_BASE_SERVER_URL"
-                ]
-            }
-
-            for section_name, section_vars in sections.items():
-                f.write(f"\n# ===== {section_name} =====\n")
-                for var_name in section_vars:
-                    if var_name in env_vars:
-                        value = env_vars[var_name].replace('"', '\\"')
-                        f.write(f'{var_name}="{value}"\n')
-
-        log_success(f"Created .env file at: {env_file_path}")
-        log_info(f"Total variables written: {len(env_vars)}")
-        return True
-
-    except Exception as e:
-        log_error(f"Failed to create .env file: {e}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_file(path, "# Environment variables for heiST Monitoring\n" + env_lines(env_vars))
+    except OSError as error:
+        log_error(f"Failed to create .env file: {error}")
         return False
+    log_success(f"Saved {len(env_vars)} settings to {path}")
+    return True
 
 
-def append_to_env_file(env_vars: Dict[str, str], target_path: str) -> bool:
-    """
-    Append environment variables to an existing .env file, or create it if it doesn't exist.
-    This function reads existing variables and only adds/updates the new ones.
-    """
+def append_to_env_file(env_vars):
+    """Add missing backend settings without reformatting operator settings."""
+    path = environment_file("backend")
     try:
-        env_file_path = environment_file("backend")
-
-        # Create directory if it doesn't exist
-        env_file_path.parent.mkdir(parents=True, exist_ok=True)
-
-        # Read existing variables if file exists
-        existing_vars = {}
-        if env_file_path.exists():
-            with open(env_file_path, 'r') as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith('#') and '=' in line:
-                        key = line.split('=', 1)[0]
-                        existing_vars[key] = True
-
-        # Open file in append mode
-        with open(env_file_path, 'a') as f:
-            # Add a separator if file already exists and has content
-            if env_file_path.stat().st_size > 0:
-                f.write("\n# ===== APPENDED BY ORCHESTRATION SCRIPT =====\n")
-                f.write(f"# Generated at: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n")
-
-            # Write only new variables
-            new_count = 0
-            for var_name, var_value in env_vars.items():
-                if var_name not in existing_vars:
-                    value = var_value.replace('"', '\\"')
-                    f.write(f'{var_name}="{value}"\n')
-                    new_count += 1
-                    log_debug(f"Added new variable: {var_name}")
-                else:
-                    log_debug(f"Skipped existing variable: {var_name}")
-
-        if new_count > 0:
-            log_success(f"Appended {new_count} new variables to .env file at: {env_file_path}")
-        else:
-            log_info(f"No new variables to append (all already exist in {env_file_path})")
-        return True
-
-    except Exception as e:
-        log_error(f"Failed to append to .env file: {e}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            previous = path.read_bytes().decode("utf-8")
+        except FileNotFoundError:
+            previous = ""
+        existing = dotenv_values(stream=StringIO(previous), interpolate=False)
+        additions = {key: value for key, value in env_vars.items() if key not in existing}
+        if additions:
+            header = "\n# Monitoring settings added by heiST\n"
+            write_file(path.resolve(), previous + header + env_lines(additions))
+    except (OSError, UnicodeError) as error:
+        log_error(f"Failed to update backend .env file: {error}")
         return False
+    log_info(f"Added {len(additions)} settings to {path}")
+    return True
 
 
 def setup_environment() -> bool:
-    """
-    Extract environment variables and create .env file in MONITORING_FILES_DIR
-    """
     log_section("Setting up Environment Variables")
-
-    # Extract current environment variables
-    env_vars = extract_env_variables()
-
-    if not env_vars:
-        log_error("No environment variables found to export")
-        return False
-
-    log_info(f"Extracted {len(env_vars)} environment variables")
-
-    # Create .env file in MONITORING_FILES_DIR
-    return create_env_file(env_vars, MONITORING_FILES_DIR)
+    keys = dict.fromkeys(ENV_VARIABLES + GRAFANA_ENV_VARIABLES + VECTOR_ENV_VARIABLES + BACKEND_ENV_VARIABLES)
+    values = settings_from_environment(keys)
+    return bool(values) and create_env_file(values, MONITORING_FILES_DIR)
 
 
 def setup_grafana_environment() -> bool:
-    """
-    Extract Grafana-related environment variables and create .env file in GRAFANA_FILES_SETUP_DIR
-    """
     log_section("Setting up Grafana Environment Variables")
-
-    load_dotenv()  # Ensure we have all current env vars loaded
-    grafana_env_vars = {}
-
-    for var_name in GRAFANA_ENV_VARIABLES:
-        value = os.getenv(var_name)
-        if value is not None:
-            grafana_env_vars[var_name] = value
-            log_debug(f"Grafana setting available: {var_name}")
-        else:
-            log_warning(f"Grafana env var not set: {var_name}")
-
-    if not grafana_env_vars:
-        log_error("No Grafana environment variables found to export")
-        return False
-
-    grafana_files_setup_dir = os.getenv("GRAFANA_FILES_SETUP_DIR", "/root/heiST/heist/monitoring/grafana")
-    return create_env_file(grafana_env_vars, grafana_files_setup_dir)
+    load_dotenv()
+    values = settings_from_environment(GRAFANA_ENV_VARIABLES)
+    directory = os.getenv("GRAFANA_FILES_SETUP_DIR", "/root/heiST/heist/monitoring/grafana")
+    return bool(values) and create_env_file(values, directory)
 
 
 def setup_vector_environment() -> bool:
-    """
-    Extract Vector-related environment variables and create .env file in VECTOR_FILES_DIR
-    """
     log_section("Setting up Vector Environment Variables")
-
-    load_dotenv()  # Load all existing environment variables
-    vector_env_vars = {}
-
-    for var_name in VECTOR_ENV_VARIABLES:
-        value = os.getenv(var_name)
-        if value is not None:
-            vector_env_vars[var_name] = value
-            log_debug(f"Vector setting available: {var_name}")
-        else:
-            log_warning(f"Vector env var not set: {var_name}")
-
-    if not vector_env_vars:
-        log_error("No Vector environment variables found to export")
-        return False
-
-    vector_files_dir = os.getenv("VECTOR_FILES_DIR", "/root/heiST/heist/monitoring/vector")
-    return create_env_file(vector_env_vars, vector_files_dir)
+    load_dotenv()
+    values = settings_from_environment(VECTOR_ENV_VARIABLES)
+    directory = os.getenv("VECTOR_FILES_DIR", "/root/heiST/heist/monitoring/vector")
+    return bool(values) and create_env_file(values, directory)
 
 
 def setup_backend_environment() -> bool:
-    """
-    Extract Backend-related environment variables and APPEND to .env file in BACKEND_FILES_DIR
-    """
-    log_section("Setting up Backend Environment Variables (Append Mode)")
-
+    log_section("Setting up Backend Environment Variables")
     load_dotenv()
-    backend_env_vars = {}
-
-    for var_name in BACKEND_ENV_VARIABLES:
-        value = os.getenv(var_name)
-        if value is not None:
-            backend_env_vars[var_name] = value
-            log_debug(f"Backend setting available: {var_name}")
-        else:
-            log_warning(f"Backend env var not set: {var_name}")
-
-    if not backend_env_vars:
-        log_error("No Backend environment variables found to export")
-        return False
-
-    backend_files_dir = os.getenv("BACKEND_FILES_DIR", "/root/heiST/heist/platform")
-    return append_to_env_file(backend_env_vars, backend_files_dir)
+    values = settings_from_environment(BACKEND_ENV_VARIABLES)
+    return bool(values) and append_to_env_file(values)
 
 
 # ===== SCRIPT VALIDATION =====
@@ -422,7 +248,7 @@ def validate_scripts() -> Tuple[bool, List[str]]:
 
     for script in SCRIPTS:
         script_path = Path(script["path"])
-        if not script_path.exists():
+        if not script_path.is_file():
             missing_scripts.append(script["path"])
             log_warning(f"Script not found: {script['path']}")
         else:
@@ -465,11 +291,11 @@ def execute_script(script_info: dict) -> bool:
     log_info(f"Script: {path}")
 
     script_path = Path(path)
-    if not script_path.exists():
+    if not script_path.is_file():
         log_error(f"Script file not found: {path}")
         return False
 
-    command = get_script_command(path)
+    command = get_script_command(path) + list(script_info.get("arguments", ()))
     log_debug(f"Command: {' '.join(command)}")
 
     try:
@@ -584,8 +410,8 @@ Examples:
             print(f"{i}. {script['name']}")
             print(f"   Description: {script['description']}")
             print(f"   Path: {script['path']}")
-            exists = "✓" if Path(script['path']).exists() else "✗"
-            print(f"   Status: {exists} File exists")
+            status = "Available" if Path(script["path"]).is_file() else "Missing"
+            print(f"   Status: {status}")
             print()
         return
 

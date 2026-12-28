@@ -10,26 +10,45 @@ from tests.browser.support import BrowserFixture
 
 class BrowserTests(BrowserFixture):
     def test_running_challenge_cidr_copies_to_clipboard(self):
-        if self.browser.browser_type.name != 'chromium':
-            self.skipTest('Clipboard read and write permissions are tested in Chromium')
         from tests.browser.showcase_data import responses
-        self.role='student';self.responses=responses()
-        self.context.grant_permissions(['clipboard-read','clipboard-write'])
+
+        self.role = 'student'
+        self.responses = responses()
+        native_clipboard = self.browser.browser_type.name == 'chromium'
+        if native_clipboard:
+            self.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+        else:
+            # Browser automation may only read the native clipboard in Chromium.
+            self.context.add_init_script("""
+                window.copiedText = '';
+                Object.defineProperty(navigator, 'clipboard', {value: {
+                    writeText: async text => { window.copiedText = text; },
+                    readText: async () => window.copiedText,
+                }});
+                document.execCommand = command => {
+                    if (command !== 'copy' || !(document.activeElement instanceof HTMLTextAreaElement))
+                        return false;
+                    const {value, selectionStart, selectionEnd} = document.activeElement;
+                    window.copiedText = value.slice(selectionStart, selectionEnd);
+                    return true;
+                };
+            """)
         self.visit('/challenge?id=4')
-        button=self.page.get_by_role('button',name='Copy 10.10.42.0/24')
-        button.click()
-        self.page.get_by_role('button',name='Copied 10.10.42.0/24').wait_for()
-        self.assertEqual(self.page.evaluate('navigator.clipboard.readText()'),'10.10.42.0/24')
-        self.assertEqual(self.page.locator('.connection-entry code').last.inner_text(),'10.10.42.0/24')
-        flag=self.page.get_by_label('Flag',exact=True)
-        flag.focus();self.page.keyboard.press('Control+V')
-        self.assertEqual(flag.input_value(),'10.10.42.0/24')
+        self.page.get_by_role('button', name='Copy 10.10.42.0/24').click()
+        self.page.get_by_role('button', name='Copied 10.10.42.0/24').wait_for()
+        self.assertEqual(self.page.evaluate('navigator.clipboard.readText()'), '10.10.42.0/24')
+        self.assertEqual(self.page.locator('.connection-entry code').last.inner_text(), '10.10.42.0/24')
+        if native_clipboard:
+            flag = self.page.get_by_label('Flag', exact=True)
+            flag.focus()
+            self.page.keyboard.press('Control+V')
+            self.assertEqual(flag.input_value(), '10.10.42.0/24')
         self.page.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')); }")
-        self.page.get_by_role('button',name='Copy https://portal.identity.lab').click()
-        self.page.get_by_role('button',name='Copied https://portal.identity.lab').wait_for()
-        self.assertEqual(self.page.evaluate('navigator.clipboard.readText()'),'https://portal.identity.lab')
-        self.page.set_viewport_size({'width':320,'height':900})
-        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),320)
+        self.page.get_by_role('button', name='Copy https://portal.identity.lab').click()
+        self.page.get_by_role('button', name='Copied https://portal.identity.lab').wait_for()
+        self.assertEqual(self.page.evaluate('navigator.clipboard.readText()'), 'https://portal.identity.lab')
+        self.page.set_viewport_size({'width': 320, 'height': 900})
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 320)
 
     def test_initial_launch_waits_for_real_deadline_and_updates_without_navigation(self):
         self.role='student'
@@ -338,15 +357,20 @@ class BrowserTests(BrowserFixture):
     def test_chunked_artifact_upload_finalizes_after_all_chunks(self):
         self.role = 'admin'
         self.visit('/upload-diskfile')
-        self.page.locator('input[type=file]').set_input_files({'name': 'fixture.ova', 'mimeType': 'application/octet-stream', 'buffer': b'abcdefghijkl'})
+        artifact = bytes(range(244, 256))
+        self.page.locator('input[type=file]').set_input_files({
+            'name': 'fixture.ova', 'mimeType': 'application/octet-stream', 'buffer': artifact,
+        })
         self.page.get_by_role('button', name='Upload artifact').click()
         self.page.get_by_text('Transfer complete. Validation is pending.', exact=True).wait_for()
+
         requests = [(endpoint, body) for endpoint, body, _ in self.mutations]
         self.assertEqual(len(requests), 5)
-        self.assertEqual(json.loads(requests[0][1])['name'],'fixture.ova')
-        self.assertTrue(requests[-1][0].endswith('/seal'))
-        self.assertEqual([endpoint.rsplit('/',1)[-1] for endpoint,_ in requests[1:-1]],['0','1','2'])
-        self.assertEqual([body for _,body in requests[1:-1]],['abcde','fghij','kl'])
+        self.assertEqual(json.loads(requests[0][1])['name'], 'fixture.ova')
+        self.assertEqual(requests[-1][0], 'admin/artifact-uploads/' + 'b'*32 + '/seal')
+        self.assertEqual(self.server.upload_chunks, [
+            ('b'*32, 0, artifact[:5]), ('b'*32, 1, artifact[5:10]), ('b'*32, 2, artifact[10:]),
+        ])
 
 
     def test_administrator_diagnostics_show_stale_archive_and_export(self):

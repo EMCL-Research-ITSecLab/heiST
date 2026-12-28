@@ -127,7 +127,7 @@
     "frontend/index.html": "8ab10020ce2673bb682d5de7e75ba55b46bb8ae197d025720c0ae33a9ced77b7",
     "frontend/package.json": "dcccd1e6764bf29720b47d9afd6dd6bdf4766ad186e11b01a2c524dff22ba684",
     "frontend/package-lock.json": "d8e4baa1b3b135b02794880eb2c2348b31be98151ecd325df2cc81ea3fa9812f",
-    "tests/browser/support.py": "bfe93746b77c503da3a473bddc2df3e6b4312e9d54e8fe2069f3d98a35c5e400",
+    "tests/browser/support.py": "13a66aa7c76546b5f2db3fcfced6f7b114e339cfe4d1f49669bf506df05ab105",
     "tests/browser/showcase_data.py": "0cb941c398d3f9fc5c0b5b61f4534c4b16460a7c8bee27bccad3e79d7f61f9eb",
     "tools/testing/screenshots.py": "4dd798e37cc1199ec28fb7002c47af3eef13c57102dab58b1af5e3a67ac2ab24"
   },
@@ -182,7 +182,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "7bf0d1d40bb1dd181c8775a6b56be926fd8a20e4a0e4127c7acf2355f7aa2c7d"
+      "sha256": "85e626a9dd3fac629487b94d103d74555d7ccfa317a504686faac3da34e6219a"
     },
     {
       "file": "deploy_challenge_light.png",
@@ -897,7 +897,7 @@
       },
       "full_page": true,
       "document_height": 1000,
-      "sha256": "84580463343ed7bbaa47d2ec1f3b9ef9a36ee862c5a38ea4e7925e14dd840139"
+      "sha256": "d7663c9024f5b7ec004ac8ddc36ad1f6fe15b7928abdf3e7928659d4e200a4ea"
     },
     {
       "file": "deploy_challenge_dark.png",

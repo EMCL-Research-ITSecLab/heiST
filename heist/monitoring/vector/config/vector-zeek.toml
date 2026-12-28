@@ -377,7 +377,7 @@ inputs = ["parse_zeek"]
 endpoint = "https://10.0.0.103:8443"
 database = "zeek"
 table = "logs"
-compression = "gzip"
+compression = "zstd"
 skip_unknown_fields = true
 date_time_best_effort = true
 

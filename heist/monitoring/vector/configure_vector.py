@@ -1,216 +1,109 @@
-"""
-Vector Configuration Script
-Updates CA certificate paths in Vector configuration files
-"""
-
-import os
-import re
-import sys
+"""Render the ClickHouse settings in heiST's Vector TOML files."""
 import argparse
+import json
+import os
 from pathlib import Path
-from heist.environment import load_installer_env as load_dotenv
-sys.stdout.reconfigure(line_buffering=True)
+import re
+import ssl
+import tomllib
 
-# Load environment variables
-load_dotenv()
-from heist.monitoring.utils.script_helper import (
-    log_info, log_debug, log_error, log_warning, log_success, log_section, execute_remote_command_with_key,
-    Timer, time_function, DEBUG_MODE
-)
-
-# ==== CONFIGURATION CONSTANTS ====
-VECTOR_DIR = os.getenv("VECTOR_DIR", "/root/heiST/heist/monitoring/vector")
-CONFIG_DIR = f"{VECTOR_DIR}/config"
-
-SSL_TLS_CERTS_DIR = os.getenv("SSL_TLS_CERTS_DIR", "/root/heiST/heist/installer/certs")
-CA_FILE = f"{SSL_TLS_CERTS_DIR}/fullchain.pem"
-
-CLICKHOUSE_USER = os.getenv("CLICKHOUSE_USER", "default")
-CLICKHOUSE_PASSWORD = os.getenv("CLICKHOUSE_PASSWORD", "changeme")
-
-CONFIG_EXTENSIONS = {".toml"}
-CA_FILE_PATTERN = re.compile(r'^(ca_file\s*=\s*").*(")$')
-USERNAME_PATTERN = re.compile(r'^(username\s*=\s*").*(")$')
-PASSWORD_PATTERN = re.compile(r'^(password\s*=\s*").*(")$')
+from heist.environment import load_installer_env
+from heist.files import write_file
+from heist.monitoring.utils.script_helper import log_error, log_info
 
 
-def validate_ca_file(ca_path):
-    """
-    Validate that the CA file exists and is readable
-
-    Returns:
-        bool: True if valid, False otherwise
-    """
-    ca_file = Path(ca_path)
-
-    if not ca_file.exists():
-        log_error(f"CA file does not exist: {ca_path}")
-        return False
-
-    if not ca_file.is_file():
-        log_error(f"CA path is not a file: {ca_path}")
-        return False
-
+def validate_ca_file(path):
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError('Vector requires an absolute path to a ClickHouse CA file')
     try:
-        with open(ca_file, 'r', encoding='utf-8') as f:
-            content = f.read(100)
-            if "BEGIN CERTIFICATE" not in content:
-                log_warning(f"CA file may not be a valid certificate: {ca_path}")
-    except (IOError, UnicodeDecodeError) as e:
-        log_error(f"Unable to read CA file {ca_path}: {e}")
-        return False
-
-    return True
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cafile=path)
+    except OSError:
+        raise ValueError('Unable to load the ClickHouse CA certificate for Vector') from None
 
 
-@time_function
-def update_config_file(file_path, ca_path, username, password):
-    """
-    Updates the ca_file path, ClickHouse username and password in the given configuration file.
+def render(content, ca_path, username, password):
+    """Update only the managed sink and verify that the rest of the TOML is intact."""
+    expected = tomllib.loads(content)
+    sink = expected.get('sinks', {}).get('clickhouse')
+    if sink is None:
+        return None
 
-    Args:
-        file_path: Path to the configuration file
-        ca_path: New CA file path to set
-        username: ClickHouse username
-        password: ClickHouse password
+    for section, values in (
+        ('auth', {'user': username, 'password': password}),
+        ('tls', {'ca_file': str(ca_path)}),
+    ):
+        heading = re.compile(r'^\[sinks\.clickhouse\.' + section + r'\][ \t]*(?:#.*)?$', re.MULTILINE)
+        match = heading.search(content)
+        if not match or not values.keys() <= sink.get(section, {}).keys():
+            raise ValueError(f'Incomplete ClickHouse {section} table')
+        head, tail = content[:match.end()], content[match.end():]
+        next_table = re.search(r'^\s*\[', tail, re.MULTILINE)
+        end = next_table.start() if next_table else len(tail)
+        body, rest = tail[:end], tail[end:]
+        for key, value in values.items():
+            literal = json.dumps(value, ensure_ascii=False).replace('\x7f', r'\u007f')
+            assignment = re.compile(r'^([ \t]*' + key + r'[ \t]*=[ \t]*)".*?"([ \t]*(?:#.*)?)$', re.MULTILINE)
+            body = assignment.sub(lambda item: item[1] + literal + item[2], body, count=1)
+        sink[section].update(values)
+        content = head + body + rest
 
-    Returns:
-        bool: True if the file was modified, False otherwise
-    """
-    log_debug(f"Processing file: {file_path}")
+    if tomllib.loads(content) != expected:
+        raise ValueError('Unsupported layout in ClickHouse sink configuration')
+    return content
 
-    try:
-        with open(file_path, 'r', encoding='utf-8') as file:
-            lines = file.readlines()
-    except IOError as e:
-        log_error(f"Failed to read file {file_path}: {e}")
-        return False
 
-    modified = False
-    new_lines = []
+def process_directory(config_dir, ca_path, username, password, *, source=None):
+    """Validate all managed templates before replacing the installed files."""
+    config_dir, ca_path = Path(config_dir), Path(ca_path)
+    source = Path(source) if source is not None else config_dir
+    validate_ca_file(ca_path)
+    if not username or not password:
+        raise ValueError('Configure ClickHouse credentials before installing Vector configuration')
+    if not source.is_dir() or source.is_symlink() or config_dir.is_symlink():
+        raise ValueError('Require regular Vector configuration directories')
 
-    for line_num, line in enumerate(lines, 1):
-        stripped = line.strip()
-        if CA_FILE_PATTERN.match(stripped):
-            new_line = f'ca_file = "{ca_path}"\n'
-            new_lines.append(new_line)
-            modified = True
-            log_debug(f"Updated line {line_num} (CA): {stripped} -> {new_line.strip()}")
-        elif USERNAME_PATTERN.match(stripped):
-            new_line = f'username = "{username}"\n'
-            new_lines.append(new_line)
-            modified = True
-            log_debug(f"Updated line {line_num} (user): {stripped} -> {new_line.strip()}")
-        elif PASSWORD_PATTERN.match(stripped):
-            new_line = f'password = "{password}"\n'
-            new_lines.append(new_line)
-            modified = True
-            log_debug(f"Updated line {line_num} (pass): {stripped} -> {new_line.strip()}")
-        else:
-            new_lines.append(line)
-
-    if modified:
-        backup_path = file_path.with_suffix(file_path.suffix + ".bak")
+    pending = {}
+    for path in sorted(source.rglob('*.toml')):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f'Expected a regular Vector configuration file at {path}')
         try:
-            with open(backup_path, 'w', encoding='utf-8') as backup_file:
-                backup_file.writelines(lines)
-            with open(file_path, 'w', encoding='utf-8') as file:
-                file.writelines(new_lines)
-            log_debug(f"Created backup: {backup_path}")
-        except IOError as e:
-            log_error(f"Failed to write file {file_path}: {e}")
-            return False
+            content = render(path.read_text(encoding='utf-8'), ca_path, username, password)
+        except (ValueError, AttributeError):
+            raise ValueError(f'Invalid ClickHouse sink configuration in {path.name}') from None
+        if content is not None:
+            relative = path.relative_to(source)
+            destination = config_dir / relative
+            if destination.is_symlink() or any((config_dir / parent).is_symlink() for parent in relative.parents):
+                raise ValueError(f'Expected a regular Vector destination at {destination}')
+            pending[destination] = content
+    if not pending:
+        raise ValueError('No ClickHouse Vector configuration files found')
 
-    return modified
+    for destination, content in pending.items():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        write_file(destination, content)
+    return len(pending)
 
 
-@time_function
-def process_directory(config_dir, ca_path):
-    """
-    Iterates through all supported configuration files and updates them.
-
-    Args:
-        config_dir: Directory containing configuration files
-        ca_path: CA file path to set in configurations
-    """
-    config_path = Path(config_dir)
-
-    if not config_path.exists():
-        log_error(f"Configuration directory not found: {config_dir}")
-        return
-
-    if not config_path.is_dir():
-        log_error(f"Configuration path is not a directory: {config_dir}")
-        return
-
-    log_section("Updating Vector Configuration Files")
-    log_info(f"Configuration directory: {config_dir}")
-    log_info(f"Using CA file path: {ca_path}")
-
-    if not validate_ca_file(ca_path):
-        log_warning("CA file validation failed, but continuing with update")
-
-    updated_files = 0
-    total_files = 0
-    error_files = 0
-
+def main(argv=None):
+    load_installer_env()
+    parser = argparse.ArgumentParser(description='Configure the ClickHouse sink in Vector TOML files')
+    parser.add_argument('-d', '--debug', action='store_true', help='Display the configuration paths')
+    parser.add_argument('--source', type=Path, help='Directory of templates to install')
+    args = parser.parse_args(argv)
+    config_dir = Path(os.getenv('VECTOR_DIR', '/etc/vector')) / 'config'
+    ca_path = Path(os.getenv('SSL_TLS_CERTS_DIR', '/root/heiST/heist/installer/certs')) / 'fullchain.pem'
+    if args.debug:
+        log_info(f'Configuration directory {config_dir}, CA file {ca_path}')
     try:
-        for file_path in config_path.rglob("*"):
-            if file_path.is_file() and file_path.suffix in CONFIG_EXTENSIONS:
-                total_files += 1
-                try:
-                    if update_config_file(file_path, ca_path, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD):
-                        updated_files += 1
-                        if not DEBUG_MODE:
-                            log_info(f"Updated: {file_path}")
-                    else:
-                        log_debug(f"No change needed: {file_path}")
-                except Exception as e:
-                    error_files += 1
-                    log_error(f"Failed to process {file_path}: {e}")
-    except Exception as e:
-        log_error(f"Error scanning directory {config_dir}: {e}")
-        return
-
-    # Print summary
-    log_section("Processing Summary")
-    if updated_files > 0:
-        log_success(f"Updated {updated_files} of {total_files} files")
-    else:
-        log_info(f"No updates needed: {total_files} files processed")
-
-    if error_files > 0:
-        log_warning(f"{error_files} files had errors during processing")
+        count = process_directory(config_dir, ca_path, os.getenv('CLICKHOUSE_USER', 'default'),
+                                  os.getenv('CLICKHOUSE_PASSWORD'), source=args.source)
+    except (OSError, ValueError) as error:
+        log_error(str(error))
+        return 1
+    log_info(f'Configured {count} Vector files')
+    return 0
 
 
-@time_function
-def main():
-    """Main execution function"""
-    global DEBUG_MODE
-
-    parser = argparse.ArgumentParser(
-        description="Update CA certificate paths in Vector configuration files"
-    )
-    parser.add_argument(
-        "-d", "--debug",
-        action="store_true",
-        help="Enable debug mode for detailed output"
-    )
-
-    args = parser.parse_args()
-
-    DEBUG_MODE = args.debug
-
-    try:
-        with Timer():
-            log_section("Starting Vector Configuration Update")
-            process_directory(CONFIG_DIR, CA_FILE)
-            log_success("Vector configuration update completed")
-
-    except Exception as e:
-        log_error(f"Vector configuration update failed: {e}")
-        sys.exit(1)
-
-
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    raise SystemExit(main())

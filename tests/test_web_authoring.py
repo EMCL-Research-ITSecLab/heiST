@@ -1,60 +1,20 @@
 """Owner-scoped authoring contracts against real stored functions and role grants."""
 from contextlib import closing
-import os
 import io
 import json
-import tempfile
 from pathlib import Path
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-from tests import test_web_auth as authentication
-from tests.test_challenge_definition import exercise
 from tests.test_web_media import png
 from heist.api.public.errors import ApiError
 
+from tests.fixtures.authoring import AuthoringFixture
+from tests.fixtures.postgres import requires_postgres
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class AuthoringTests(unittest.TestCase):
-    setUpClass = classmethod(authentication.PublicAuthenticationTests.setUpClass.__func__)
-    tearDownClass = classmethod(authentication.PublicAuthenticationTests.tearDownClass.__func__)
-    remove_database = classmethod(authentication.PublicAuthenticationTests.remove_database.__func__)
-    request = authentication.PublicAuthenticationTests.request
-    bootstrap = authentication.PublicAuthenticationTests.bootstrap
-    login = authentication.PublicAuthenticationTests.login
-    update_user = authentication.PublicAuthenticationTests.update_user
 
-    def setUp(self):
-        authentication.PublicAuthenticationTests.setUp(self)
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.app.config['DATA_ROOT'] = temporary.name
-        self.update_user('is_admin=TRUE')
-        self.platform = Mock()
-        self.platform.request.side_effect = self.operation
-        self.app.extensions['internal_client_factory'] = lambda: self.platform
-        self.sql("INSERT INTO disk_files(user_id,display_name,proxmox_filename) VALUES (%s,'Debian',%s)", (self.user_id,self.username+'.ova'))
-        self.value = exercise()
-        self.value['name'] = self.username+' exercise'
-
-    def sql(self, statement, arguments=()):
-        with closing(self.psycopg2.connect(**self.settings)) as connection:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(statement, arguments)
-                return cursor.fetchall() if cursor.description else None
-
-    def operation(self, name, payload):
-        if name == 'import_templates':
-            self.sql('UPDATE challenge_templates SET ready_to_launch=TRUE WHERE id=%s', (payload['challenge_template_id'],))
-        return {'success': True}
-
-    def create(self):
-        self.login()
-        result = self.request('admin/challenges', 'POST', json=self.value)
-        self.assertEqual(result.status_code, 201, result.json)
-        return result.json['id']
-
+@requires_postgres
+class AuthoringTests(AuthoringFixture, unittest.TestCase):
     def test_yaml_preview_validates_owned_artifacts_without_creating_or_importing(self):
         from copy import deepcopy
         self.assertEqual(self.request('admin/challenges/import-yaml','POST',json={'yaml':'ctf: {}'}).status_code,403)

@@ -1,23 +1,14 @@
 """Delegated grading remains transactional, attributed, and restricted to admins."""
 import csv
 import io
-import os
 import unittest
-from tests import test_web_challenges as challenges
+
+from tests.fixtures.challenge import ChallengeFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL required')
-class GradingTests(unittest.TestCase):
-    setUpClass=classmethod(challenges.ChallengeTests.setUpClass.__func__)
-    tearDownClass=classmethod(challenges.ChallengeTests.tearDownClass.__func__)
-    remove_database=classmethod(challenges.ChallengeTests.remove_database.__func__)
-    setUp=challenges.ChallengeTests.setUp
-    sql=challenges.ChallengeTests.sql
-    template=challenges.ChallengeTests.template
-    request=challenges.ChallengeTests.request
-    bootstrap=challenges.ChallengeTests.bootstrap
-    login=challenges.ChallengeTests.login
-
+@requires_postgres
+class GradingTests(ChallengeFixture, unittest.TestCase):
     def test_delegated_submission_csv_duplicate_and_role_revocation(self):
         path='admin/grading/submissions'
         self.assertEqual(self.request('admin/grading/submissions.csv').status_code,401)

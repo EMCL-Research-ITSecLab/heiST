@@ -38,3 +38,8 @@ heist/installer/credentials.md
 # Generated static UI release assets
 /webserver/html/assets/ui/
 /webserver/html/ui-manifest.json
+
+# Local test evidence
+/.coverage
+/.coverage.*
+/test-results/

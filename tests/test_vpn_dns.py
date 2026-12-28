@@ -4,12 +4,14 @@ import subprocess
 import sys
 import time
 import unittest
+
+from tools.testing.suites import PRIVILEGED_SKIP
 import uuid
 
 from heist.infrastructure.network.firewall import install_user_dns_filter, remove_user_dns_filter
 
 
-@unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', 'Explicit private-netns test opt-in required')
+@unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', PRIVILEGED_SKIP)
 class VpnDnsPacketTests(unittest.TestCase):
     def test_owner_dns_works_without_cross_user_or_host_access(self):
         token = uuid.uuid4().hex[:6]

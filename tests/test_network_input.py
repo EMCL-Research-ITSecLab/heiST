@@ -1,6 +1,8 @@
 import os
 import subprocess
 import unittest
+
+from tools.testing.suites import PRIVILEGED_SKIP
 import uuid
 from unittest.mock import Mock
 
@@ -77,7 +79,7 @@ class NetworkInputTests(unittest.TestCase):
                 install_network_input_filter(name, '10.128.0.1', run=run)
         run.assert_not_called()
 
-    @unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', 'Explicit private-netns test opt-in required')
+    @unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', PRIVILEGED_SKIP)
     def test_real_atomic_replace_and_cleanup_preserve_unrelated_policy(self):
         namespace = 'heist-fw-' + uuid.uuid4().hex[:10]
         subprocess.run(['ip', 'netns', 'add', namespace], check=True)

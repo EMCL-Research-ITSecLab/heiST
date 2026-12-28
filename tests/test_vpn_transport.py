@@ -6,11 +6,13 @@ import sys
 import tempfile
 import time
 import unittest
+
+from tools.testing.suites import PRIVILEGED_SKIP
 import uuid
 from heist.infrastructure.network.vpn_transport import CHAIN, configure
 
 
-@unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', 'Explicit private-netns test opt-in required')
+@unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', PRIVILEGED_SKIP)
 class VpnTransportTests(unittest.TestCase):
     def test_verified_tls_bidirectional_idempotence_and_removal(self):
         token = uuid.uuid4().hex[:6]

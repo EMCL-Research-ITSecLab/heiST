@@ -443,7 +443,7 @@ def configure_ipv6_and_wazuh_linux(machine, manager_ip="fd12:3456:789a:1::101"):
     except GuestAgentError as error:
         # Transport timeouts may contain the enrollment argv. Keep credentials
         # out of the error propagated to application logs.
-        raise RuntimeError(f"Guest agent error configuring monitoring on VM {machine.id}: {type(error).__name__}") from error
+        raise RuntimeError(f"Guest agent error configuring monitoring on VM {machine.id}: {type(error).__name__}") from None
 
     launch_timing_logger(
         full_start_time,
@@ -507,13 +507,14 @@ def configure_ipv6_and_wazuh_windows(machine, manager_ip="fd12:3456:789a:1::101"
             )
             if result.exit_code != 0:
                 raise RuntimeError(
-                    f"Wazuh register failed on Windows VM {machine.id} "
-                    f"(exit={result.exit_code}): {result.stderr.strip()!r}"
+                    f"Wazuh register failed on Windows VM {machine.id} (exit={result.exit_code})"
                 )
             print(f"[Info] Wazuh registered and started on Windows VM {machine.id} as {agent_name}", flush=True)
 
-    except GuestAgentError as e:
-        raise RuntimeError(f"Guest agent error while configuring Wazuh for Windows VM {machine.id}: {e}") from e
+    except GuestAgentError as error:
+        raise RuntimeError(
+            f"Guest agent error configuring monitoring on Windows VM {machine.id}: {type(error).__name__}"
+        ) from None
 
     launch_timing_logger(
         full_start_time,
@@ -616,14 +617,12 @@ def create_networks_and_connections(challenge_template, challenge, db_conn):
 
         for local_connection_id, machine_template in enumerate(network_template.connected_machines.values()):
             machine = machine_template.child
+            if machine is None:
+                raise ValueError(f"Machine not found for template {machine_template.id}")
 
             client_mac = generate_mac_address(machine.id, local_network_id, local_connection_id)
             client_ip = random.choice(list(available_client_ips))
             available_client_ips.remove(client_ip)
-
-            if machine is None:
-                print(f"[Error] Machine not found in machine template {machine_template.id}", flush=True)
-                raise ValueError("Machine ID not found")
 
             print(f"[Debug] Creating connection: machine {machine.id} to network {network_id} with IP {client_ip} and MAC {client_mac}", flush=True)
 

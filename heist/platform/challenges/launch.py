@@ -3,7 +3,6 @@ from heist.infrastructure.network.firewall import (
 )
 import threading
 from heist.infrastructure.guests.linux_dhcp import add_user_route, renew_linux_entrypoints
-import shlex
 from dotenv import find_dotenv
 from heist.environment import load_backend_env as load_dotenv
 import hashlib
@@ -52,6 +51,15 @@ def launch_challenge(challenge_template_id, user_id, vpn_monitoring_device, dmz_
         return _launch_challenge(challenge_template_id, user_id, vpn_monitoring_device, dmz_monitoring_device)
 
 
+def _stop_failed_launch(challenge, user_id):
+    if challenge is None:
+        return
+    try:
+        stop_challenge(user_id, expected_challenge_id=challenge.id)
+    except Exception as error:
+        print(f"[Error] Failed to stop challenge after error: {error}", flush=True)
+
+
 def _launch_challenge(challenge_template_id, user_id, vpn_monitoring_device, dmz_monitoring_device):
     """
     Launch a challenge by creating a user and network device.
@@ -79,6 +87,7 @@ def _launch_challenge(challenge_template_id, user_id, vpn_monitoring_device, dmz
             except Exception as e:
                 raise ValueError(f"Error fetching from database: {e}")
 
+            challenge = None
             try:
                 print(f"[Info] Attempting to get ready challenge for template {challenge_template_id} and user {user_id}",
                       flush=True)
@@ -120,10 +129,7 @@ def _launch_challenge(challenge_template_id, user_id, vpn_monitoring_device, dmz
 
             except Exception as e:
                 print(f"[Error] Failed to prepare challenge for launch: {e}", flush=True)
-                try:
-                    stop_challenge(user_id)
-                except Exception as stop_e:
-                    print(f"[Error] Failed to stop challenge after error: {stop_e}", flush=True)
+                _stop_failed_launch(challenge, user_id)
 
                 raise ValueError(f"Error creating challenge: {e}")
 
@@ -149,7 +155,7 @@ def _launch_challenge(challenge_template_id, user_id, vpn_monitoring_device, dmz
                 finalize_launch(db_conn, challenge.id, user_id)
 
             except Exception as e:
-                stop_challenge(user_id)
+                _stop_failed_launch(challenge, user_id)
                 raise ValueError(f"Error launching challenge: {e}")
 
             accessible_networks = [network.subnet for network in challenge.networks.values() if network.accessible]
@@ -302,7 +308,7 @@ def fetch_networks_and_connections(challenge, db_conn):
 
     with db_conn.cursor() as cursor:
         cursor.execute("""
-                       SELECT n.id, n.network_template_id, n.subnet, n.host_device, nt.accessible
+                       SELECT n.id, n.network_template_id, n.subnet, n.host_device, nt.accessible, nt.is_dmz
                        FROM networks n,
                             network_templates nt
                        WHERE n.challenge_id = %s
@@ -312,16 +318,13 @@ def fetch_networks_and_connections(challenge, db_conn):
         networks_fetched = cursor.fetchall()
         print(f"[Info] Retrieved {len(networks_fetched)} networks from database for challenge {challenge.id}", flush=True)
 
-        for row in networks_fetched:
-            network_id = row[0]
-            network_template_id = row[1]
-            subnet = row[2]
-            host_device = row[3]
-            accessible = row[4]
+        for network_id, network_template_id, subnet, host_device, accessible, is_dmz in networks_fetched:
 
             print(f"[Debug] Adding network {network_id} with subnet {subnet} on device {host_device} (accessible={accessible})", flush=True)
             network_template = NetworkTemplate(network_template_id, accessible)
+            network_template.set_is_dmz(is_dmz)
             network = Network(network_id, network_template, subnet, host_device, accessible)
+            network.set_is_dmz(is_dmz)
             challenge.add_network(network)
 
         cursor.execute("""
@@ -589,7 +592,7 @@ def write_user_specific_flags_to_vm(machine_id, flags, guest_os="linux"):
     except GuestAgentError as e:
         raise RuntimeError(f"Guest agent error while writing flags to VM {machine_id}: {e}") from e
 
-    launch_timing_logger(start_flag_write_time, f"[FLAG WRITE COMPLETE]", None, None, VM_ID=machine_id)
+    launch_timing_logger(start_flag_write_time, "[FLAG WRITE COMPLETE]", None, None, VM_ID=machine_id)
 
     print(f"[Info] Successfully wrote flags to VM {machine_id}", flush=True)
 
@@ -625,7 +628,8 @@ def fetch_user_vpn_ip(user_id, db_conn):
 
     with db_conn.cursor() as cursor:
         cursor.execute("SELECT vpn_static_ip FROM users WHERE id = %s", (user_id,))
-        user_vpn_ip = cursor.fetchone()[0]
+        row = cursor.fetchone()
+        user_vpn_ip = row[0] if row is not None else None
 
     if user_vpn_ip is None:
         print(f"[Error] User VPN IP not found for user {user_id}", flush=True)
@@ -643,7 +647,8 @@ def fetch_user_email(user_id, db_conn):
 
     with db_conn.cursor() as cursor:
         cursor.execute("SELECT email FROM users WHERE id = %s", (user_id,))
-        user_email = cursor.fetchone()[0]
+        row = cursor.fetchone()
+        user_email = row[0] if row is not None else None
 
     if user_email is None:
         print(f"[Error] User email not found for user {user_id}", flush=True)
@@ -704,7 +709,7 @@ def add_iptables_rules(challenge, user_vpn_ip, vpn_monitoring_device, dmz_monito
                    check=False, capture_output=True)
     subprocess.run(["iptables", "-D", "FORWARD", "-s", CHALLENGES_ROOT_SUBNET_CIDR, "-d", user_vpn_ip, "-j", "DROP"],
                    check=False, capture_output=True)
-    print(f"[Info] Old iptables rules removed", flush=True)
+    print("[Info] Old iptables rules removed", flush=True)
 
     for network in challenge.networks.values():
         print(f"[Info] Setting up iptables rules for network {network.id} on device {network.host_device}", flush=True)

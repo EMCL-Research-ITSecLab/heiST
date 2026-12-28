@@ -142,12 +142,13 @@ class ManagementBrowserTests(BrowserFixture):
 
         import subprocess
         archive = subprocess.check_output(['zstd', '-q', '-c'], input=b'fixture dataset')
+        self.server.attachments['/api/research/attempts/91/export'] = ('heist-attempt-91.tar.zst', archive)
 
         def export(route):
             if route.request.method == 'HEAD':
                 return route.fulfill(status=204)
-            return route.fulfill(headers={'Content-Type': 'application/zstd',
-                 'Content-Disposition': 'attachment; filename="heist-attempt-91.tar.zst"'}, body=archive)
+            # Exercise the browser download manager against an actual attachment response.
+            return route.continue_()
 
         self.page.route(path, export)
         with self.page.expect_download() as downloaded:

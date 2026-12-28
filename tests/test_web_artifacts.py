@@ -1,36 +1,12 @@
 """Upload intake permissions use real sessions and the restricted PostgreSQL role."""
-import os
-from pathlib import Path
-import tempfile
 import unittest
 
-from tests import test_web_auth as authentication
+from tests.fixtures.artifacts import ArtifactFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class ArtifactUploadTests(unittest.TestCase):
-    setUpClass = classmethod(authentication.PublicAuthenticationTests.setUpClass.__func__)
-    tearDownClass = classmethod(authentication.PublicAuthenticationTests.tearDownClass.__func__)
-    remove_database = classmethod(authentication.PublicAuthenticationTests.remove_database.__func__)
-    request = authentication.PublicAuthenticationTests.request
-    bootstrap = authentication.PublicAuthenticationTests.bootstrap
-    login = authentication.PublicAuthenticationTests.login
-    update_user = authentication.PublicAuthenticationTests.update_user
-
-    def setUp(self):
-        authentication.PublicAuthenticationTests.setUp(self)
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
-        self.app.config['DATA_ROOT'] = temporary.name
-        self.update_user('is_admin=TRUE')
-
-    def create(self):
-        self.login()
-        value = self.request('admin/artifact-uploads', 'POST', json={'name': 'test.ova', 'size': 4, 'guest_os': 'linux'})
-        self.assertEqual(value.status_code, 201, value.json)
-        return 'admin/artifact-uploads/'+value.json['data']['id']
-
+@requires_postgres
+class ArtifactUploadTests(ArtifactFixture, unittest.TestCase):
     def test_transfer_and_seal_do_not_publish_unvalidated_disk(self):
         path = self.create()
         self.assertEqual(self.request(path+'/seal', 'POST').status_code, 400)

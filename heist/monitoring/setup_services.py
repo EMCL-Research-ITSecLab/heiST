@@ -13,9 +13,10 @@ sys.stdout.reconfigure(line_buffering=True)
 
 # Load environment variables
 load_dotenv()
+from heist.monitoring.utils import script_helper
 from heist.monitoring.utils.script_helper import (
     log_info, log_debug, log_error, log_warning, log_success, log_section,
-    execute_remote_command, execute_remote_command_with_key, run_cmd, Timer, time_function, DEBUG_MODE
+    execute_remote_command_with_key, run_cmd, Timer, time_function
 )
 
 # ===== CONFIGURATION CONSTANTS =====
@@ -53,6 +54,7 @@ PROXMOX_SSH_KEYFILE = os.getenv("PROXMOX_SSH_KEYFILE", "/root/.ssh/id_rsa.pub")
 # PCAP Rotation configuration
 PCAP_ROTATION_SCRIPT = "/usr/local/bin/suricata-pcap-rotate.sh"
 PCAP_ROTATION_LOG = "/var/log/suricata/pcap-rotate.log"
+PCAP_ROTATION_CRON = "/etc/cron.d/suricata-pcap-rotate"
 PCAP_ROTATION_INTERVAL = os.getenv("PCAP_ROTATION_INTERVAL", "*/15")
 
 # ===== SERVICE DEFINITIONS =====
@@ -187,34 +189,56 @@ SERVICES = {
 
 # PCAP Rotation Script
 PCAP_ROTATION_SCRIPT_CONTENT = """#!/bin/bash
+set -u
+shopt -s nullglob
+umask 077
 PCAP_DIR="/var/log/suricata/pcap"
 ARCHIVE_DIR="/var/log/suricata/rotated/pcap"
 MIN_AGE_MINUTES=2
-mkdir -p "$ARCHIVE_DIR"
+mkdir -p "$ARCHIVE_DIR" || exit 1
+exec 9>"$ARCHIVE_DIR/.rotation.lock" || exit 1
+flock -n 9 || exit 0
+
+temporary=""
+trap 'if [ -n "$temporary" ]; then rm -f -- "$temporary"; fi' EXIT
+trap 'exit 1' HUP INT TERM
+status=0
 
 for type in vpn backend dmz; do
-    current=$(ls -1 "$PCAP_DIR"/suricata_${type}.pcap.* 2>/dev/null | sort -n | tail -1)
-    
-    for file in "$PCAP_DIR"/suricata_${type}.pcap.*; do
-        [ ! -f "$file" ] && continue
-        [ "$file" = "$current" ] && continue
-        
-        [ $(find "$file" -mmin +$MIN_AGE_MINUTES 2>/dev/null | wc -l) -eq 0 ] && continue
-        
-        if command -v lsof >/dev/null 2>&1; then
-            lsof "$file" >/dev/null 2>&1 && continue
+    captures=("$PCAP_DIR"/suricata_${type}.pcap.*)
+    [ "${#captures[@]}" -gt 1 ] || continue
+    newest=$(printf '%s\\n' "${captures[@]}" | LC_ALL=C sort -V | tail -1)
+
+    for file in "${captures[@]}"; do
+        [ -f "$file" ] && [ ! -L "$file" ] && [ "$file" != "$newest" ] || continue
+        [ -n "$(find "$file" -mmin "+$MIN_AGE_MINUTES" -print -quit)" ] || continue
+
+        if command -v lsof >/dev/null 2>&1 && lsof "$file" >/dev/null 2>&1; then
+            continue
         fi
-        
-        base=$(basename "$file")
+
+        base=${file##*/}
         timestamp=$(date +%Y-%m-%d-%H%M%S)
-        if gzip -c "$file" > "$ARCHIVE_DIR/${base}-${timestamp}.gz"; then
-            rm -f "$file"
-            echo "[$(date '+%Y-%m-%d %H:%M:%S')] Archived: $base"
-        else
-            echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR Archiving: $base" >&2
+        destination="$ARCHIVE_DIR/${base}-${timestamp}.zst"
+        temporary=$(mktemp "$ARCHIVE_DIR/.pcap.XXXXXXXX") || exit 1
+        if zstd -q -19 --single-thread -c -- "$file" > "$temporary" &&
+           mv -T -- "$temporary" "$destination"; then
+            temporary=""
+            if rm -f -- "$file"; then
+                echo "[$(date '+%Y-%m-%d %H:%M:%S')] Archived: $base"
+                continue
+            fi
+        fi
+
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR Archiving: $base" >&2
+        status=1
+        if [ -n "$temporary" ]; then
+            rm -f -- "$temporary"
+            temporary=""
         fi
     done
 done
+exit "$status"
 """
 
 
@@ -249,7 +273,7 @@ def create_pcap_rotation_script():
         os.chmod(PCAP_ROTATION_LOG, 0o644)
         log_debug(f"Created log file: {PCAP_ROTATION_LOG}")
 
-        cron_file = "/etc/cron.d/suricata-pcap-rotate"
+        cron_file = PCAP_ROTATION_CRON
         cron_content = f"""# PCAP rotation for Suricata
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
@@ -425,14 +449,12 @@ def main():
     """
     Main execution function
     """
-    global DEBUG_MODE
-
     # Parse command line arguments
     parser = argparse.ArgumentParser(description="Service Configuration Script")
     parser.add_argument("-d", "--debug", action="store_true", help="Enable debug output")
     args = parser.parse_args()
 
-    DEBUG_MODE = args.debug
+    script_helper.DEBUG_MODE = args.debug
 
     try:
         with Timer():

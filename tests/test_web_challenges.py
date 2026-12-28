@@ -3,47 +3,17 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 import hashlib
 import hmac
-import os
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-from tests import test_web_auth as auth_tests
-from tests import test_web_learning as learning_tests
 from heist.platform.challenges import stop
 
+from tests.fixtures.challenge import ChallengeFixture
+from tests.fixtures.postgres import requires_postgres
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL administrator connection required')
-class ChallengeTests(unittest.TestCase):
-    setUpClass = classmethod(auth_tests.PublicAuthenticationTests.setUpClass.__func__)
-    tearDownClass = classmethod(auth_tests.PublicAuthenticationTests.tearDownClass.__func__)
-    remove_database = classmethod(auth_tests.PublicAuthenticationTests.remove_database.__func__)
-    request = auth_tests.PublicAuthenticationTests.request
-    bootstrap = auth_tests.PublicAuthenticationTests.bootstrap
-    login = auth_tests.PublicAuthenticationTests.login
-    template = learning_tests.LearningViewsTests.template
 
-    def setUp(self):
-        auth_tests.PublicAuthenticationTests.setUp(self)
-        self.platform = Mock()
-        self.app.extensions['internal_client_factory'] = lambda: self.platform
-        self.identifier, self.flags = self.template()
-        self.sql('UPDATE challenge_templates SET solution=%s WHERE id=%s', ('private-tutor-solution', self.identifier))
-
-    def sql(self, statement, arguments=()):
-        with closing(self.psycopg2.connect(**self.settings)) as connection:
-            connection.autocommit = True
-            with connection.cursor() as cursor:
-                cursor.execute(statement, arguments)
-                return cursor.fetchall() if cursor.description else None
-
-    def instance(self):
-        identifier = self.sql("INSERT INTO challenges(challenge_template_id,subnet,lifecycle_state,pre_assigned_user_id,expires_at) VALUES (%s,NULL,'ACTIVE',%s,CURRENT_TIMESTAMP+INTERVAL '30 minutes') RETURNING id", (self.identifier, self.user_id))[0][0]
-        self.sql('UPDATE users SET running_challenge=%s WHERE id=%s', (identifier, self.user_id))
-        return identifier
-
-    def action(self, action, **values):
-        return self.request('challenge', 'POST', json={'action': action, 'challenge_id': self.identifier, **values})
-
+@requires_postgres
+class ChallengeTests(ChallengeFixture, unittest.TestCase):
     def test_read_contract_has_no_flag_values_and_solution_unlocks_only_after_full_completion(self):
         self.assertEqual(self.request('challenge?id='+str(self.identifier)).status_code, 401)
         self.login()

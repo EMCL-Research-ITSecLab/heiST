@@ -7,17 +7,13 @@ from unittest.mock import patch
 
 from heist.api.internal import create_app
 from heist.api.public.errors import ApiError
-from tests.test_web_authoring import AuthoringTests
+
+from tests.fixtures.authoring import AuthoringFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'), 'Disposable PostgreSQL required')
-class ExerciseEditingTests(unittest.TestCase):
-    setUpClass = classmethod(AuthoringTests.setUpClass.__func__)
-    tearDownClass = classmethod(AuthoringTests.tearDownClass.__func__)
-    remove_database = classmethod(AuthoringTests.remove_database.__func__)
-    request, bootstrap, login, update_user = AuthoringTests.request, AuthoringTests.bootstrap, AuthoringTests.login, AuthoringTests.update_user
-    sql, create = AuthoringTests.sql, AuthoringTests.create
-
+@requires_postgres
+class ExerciseEditingTests(AuthoringFixture, unittest.TestCase):
     def operation(self,name,payload):
         if name == 'import_templates':
             self.sql('UPDATE challenge_templates SET ready_to_launch=TRUE WHERE id=%s',(payload['challenge_template_id'],))
@@ -32,7 +28,7 @@ class ExerciseEditingTests(unittest.TestCase):
         return response.json
 
     def setUp(self):
-        AuthoringTests.setUp(self)
+        super().setUp()
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
         self.addCleanup(patch.stopall)
         patch.dict(os.environ,{'HEIST_TEMPLATE_LOCK_DIRECTORY':temporary.name+'/locks'}).start()

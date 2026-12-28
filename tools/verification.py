@@ -51,14 +51,14 @@ def collect(suite, output, *, strict=False):
     commands = {
         'python': [sys.executable, 'tools/check.py', '--report', str(output/'results.json')],
         'ui': ['npm', '--prefix', 'frontend', 'run', 'check'],
-        'browser': [sys.executable, '-m', 'unittest', 'tests.browser.ui_smoke', 'tests.browser.ui_layout', 'tests.browser.ui_management'],
+        'browser': [sys.executable, 'tools/check.py', '--suite', 'browser'],
         'ui-build': ['npm', '--prefix', 'frontend', 'run', 'build'],
-        'browser-database': [sys.executable, 'tests/browser/ui_database.py'],
+        'browser-database': [sys.executable, 'tools/check.py', '--suite', 'browser-database'],
         'vpn': ['unshare', '--net', sys.executable, '-m', 'tests.integration.vpn.lifecycle'],
         'proxmox': [sys.executable, '-m', 'tests.integration.proxmox.resources'],
     }
     command = commands[suite]
-    if strict and suite == 'python':
+    if strict and suite in ('python', 'browser', 'browser-database'):
         command.append('--fail-on-skip')
     started = time.monotonic()
     with (output/'output.log').open('wb') as log:

@@ -1,0 +1,2 @@
+# Keep the fixture engines and browser protocol identical in local runs and CI.
+playwright==1.66.1

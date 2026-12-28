@@ -121,8 +121,8 @@ probe endpoint is a later hardening step. The shipped collector adds no listener
 
 ## Challenge visibility in the frontend
 
-Use the native React interface for summaries and keep Grafana for detailed
-instructor investigation. Do not expose Grafana administrator credentials in the
+Use heiST Monitoring to investigate challenges and research recordings. Grafana
+provides the infrastructure dashboards described below. Do not expose Grafana administrator credentials in the
 browser or enable anonymous access to bypass an iframe login. Grafana's embedding
 and authenticated embedding options are documented in its
 [configuration reference](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/)
@@ -160,8 +160,9 @@ leaf pinning uses `GRAFANA_PINNED_CERTIFICATE_FILE` or
 infrastructure channel. TLS verification stays enabled and redirects are rejected.
 Use dedicated read-only API/database accounts when provisioning monitoring access.
 
-Grafana search checks the six source dashboard titles within the account's view;
-an account without access cannot prove dashboards are present. ClickHouse queries
+Grafana search checks the three managed infrastructure dashboard UIDs visible to
+the probe account. Use `HEIST_GRAFANA_HOST_DASHBOARDS=0` to check the legacy
+inventory during staging. ClickHouse queries
 are fixed `SELECT` aggregates over recent `stats` rows in `suricata.*_eve_logs`,
 with `readonly=2`, a three-second execution limit and bounded results. This matches
 ClickHouse's HTTP GET mode and allows the per-query limits. Mode2 alone is not a
@@ -234,6 +235,40 @@ Certificate and expiry verification remain required; no browser iframe or shared
 Grafana administrator session is used. Without credentials the panel explicitly
 reports not configured. This feature does not install new guest auditing.
 
+## Grafana infrastructure dashboards
+
+| View | What it covers |
+| --- | --- |
+| Host Resources | CPU, memory, load, swap and interface traffic counters, with a host selector |
+| Services and Scrapes | Current and historical exporter states, scrape duration and sample count, and failed units where the systemd collector is available |
+| Infrastructure Storage | Usable space, inode utilization and Proxmox storage pool capacity |
+
+On an existing installation, use the existing Prometheus data source UID and
+verified Grafana HTTPS credentials. `--verify` queries Grafana's data source proxy
+and checks that all seven expected scrape jobs are up and that each node job
+reports CPU, memory and root filesystem data.
+
+```sh
+python3 -m heist.monitoring.grafana.hosts \
+  --datasource-uid PROMETHEUS_UID --apply --verify --environment FILE
+```
+
+With only the data source UID, the same command prints dashboard JSON for review.
+Existing managed dashboards retain their folder and UID. Grafana's version
+checks protect changes made after the installer reads a dashboard. Dashboard
+installation leaves separate operator dashboards and data sources in place.
+Once verified, remove any temporary `HEIST_GRAFANA_HOST_DASHBOARDS=0` setting from
+the collector environment.
+
+A fresh monitoring install enables Grafana HTTPS, creates the local
+Prometheus data source and stages these dashboards. Before the Grafana
+bootstrap step, enroll the monitoring VM SSH host key, configure key-based
+SSH with passwordless sudo and supply the TLS certificate and private key
+under `SSL_TLS_CERTS_DIR`. The process requires a matching, trusted certificate
+for `MONITORING_HOST`. Set `GRAFANA_CA_FILE` or
+`GRAFANA_PINNED_CERTIFICATE_FILE` for installations using private trust.
+On an already configured Grafana host, run the staging command above.
+
 ## Grafana System Monitoring repair
 
 The corrected source dashboard consistently resolves its Wazuh data source,
@@ -299,11 +334,13 @@ default-on account preference, private revision history and fail-closed eligibil
 gate. Training capture remains disabled pending the dedicated worker's acceptance;
 the existing shared security captures are not eligible training datasets.
 
-Suricata EVE and Zeek events are structured metadata; they do not replace PCAP.
-Existing configuration enables some PCAP output, but its completeness, retention,
-capture points and successful archival have not been accepted. Suricata's
-[packet logging reference](https://docs.suricata.io/en/suricata-8.0.0/configuration/suricata-yaml.html)
-describes rotation and per-thread limits. Rotation alone does not guarantee delivery.
+The generated Suricata sensor configurations disable shared PCAP output by
+default. Installations that enable this legacy capture can rotate older files
+into private local `.zst` archives. This rotation runs outside the per-attempt
+research archive. [Suricata packet logging reference](https://docs.suricata.io/en/suricata-8.0.0/configuration/suricata-yaml.html)
+
+Vector uses zstd for the delivery of Suricata EVE and Zeek events to ClickHouse.
+[Vector ClickHouse sink configuration](https://vector.dev/docs/reference/configuration/sinks/clickhouse/#compression)
 
 Before expanding capture:
 

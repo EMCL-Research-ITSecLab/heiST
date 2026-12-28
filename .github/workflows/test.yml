@@ -5,6 +5,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -23,11 +24,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements-test.txt
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dnsmasq-base qemu-utils
-      - run: make check
+      - run: pip install -r requirements-test.txt 'coverage==7.18.0'
+      - run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            dnsmasq-base qemu-utils tcpdump tshark zstd
+      - run: python -m coverage run tools/check.py --ci --report test-results/python.json
+      - run: git diff --check
+      - if: ${{ always() && hashFiles('.coverage.*') != '' }}
+        run: |
+          python -m coverage combine
+          python -m coverage report
+          python -m coverage json -o test-results/coverage.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: test-results/*.json
 
   react-ui:
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -48,15 +64,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install playwright
+      - run: pip install -r requirements-browser.txt
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
-      - run: python tests/browser/ui_smoke.py
-      - run: python tests/browser/ui_layout.py
-      - run: python -m unittest tests.browser.ui_management
+      - run: sudo apt-get install -y --no-install-recommends zstd
+      - run: python tools/check.py --suite browser --fail-on-skip --report test-results/browser.json
       - run: python tools/testing/screenshots.py --check
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-${{ matrix.browser }}-test-results
+          path: test-results/browser.json
 
   react-database:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -81,8 +102,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements-test.txt playwright
+      - run: pip install -r requirements-test.txt -r requirements-browser.txt
       - run: npm --prefix frontend ci --ignore-scripts
       - run: npm --prefix frontend run build
       - run: python -m playwright install --with-deps chromium
-      - run: python tests/browser/ui_database.py
+      - run: python tools/check.py --suite browser-database --fail-on-skip --report test-results/browser-database.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-database-test-results
+          path: test-results/browser-database.json

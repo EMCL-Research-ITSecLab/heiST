@@ -1,9 +1,11 @@
-"""Chromium UI regressions against the production build with isolated HTTP API fixtures.
+"""Browser UI regressions against the production build with isolated HTTP API fixtures.
 Run after npm --prefix frontend run build. No real challenge actions are invoked.
 """
+from contextlib import ExitStack
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import re
 from pathlib import Path
 import threading
@@ -12,15 +14,41 @@ from urllib.parse import urlsplit,parse_qs
 
 ROOT = Path(__file__).resolve().parents[2]
 
+UPLOAD_CHUNK = re.compile(r'admin/artifact-uploads/([0-9a-f]{32})/chunks/([0-9]+)')
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
-        if not (ROOT/'frontend/dist'/urlsplit(self.path).path.lstrip('/')).is_file():
+        path = urlsplit(self.path).path
+        if attachment := self.server.attachments.get(path):
+            filename, content = attachment
+            self.send_bytes(content, 'application/zstd', filename)
+            return
+        if not (ROOT / 'frontend/dist' / path.lstrip('/')).is_file():
             self.path = '/index.html'
         try:
             super().do_GET()
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def do_PUT(self):
+        endpoint = urlsplit(self.path).path.removeprefix('/api/')
+        match = UPLOAD_CHUNK.fullmatch(endpoint)
+        if not match:
+            return self.send_error(404)
+        length = self.headers.get('Content-Length', '')
+        if not length.isascii() or not length.isdecimal() or not 1 <= int(length) <= 8192:
+            return self.send_error(400)
+        self.server.upload_chunks.append((match[1], int(match[2]), self.rfile.read(int(length))))
+        self.send_bytes(b'{"success":true}', 'application/json')
+
+    def send_bytes(self, content, media_type, filename=None):
+        self.send_response(200)
+        self.send_header('Content-Type', media_type)
+        self.send_header('Content-Length', str(len(content)))
+        if filename:
+            self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
+        self.end_headers()
+        self.wfile.write(content)
 
     def log_message(self, *args):
         pass
@@ -30,24 +58,30 @@ class BrowserFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
-        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT/'frontend/dist')))
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-        cls.origin = 'http://127.0.0.1:' + str(cls.server.server_port)
-        cls.playwright = sync_playwright().start()
-        import os
+
         browser_name = os.environ.get('HEIST_BROWSER', 'chromium')
         if browser_name not in ('chromium', 'firefox', 'webkit'):
             raise ValueError('Unsupported HEIST_BROWSER')
-        cls.browser = getattr(cls.playwright, browser_name).launch()
+        dist = ROOT / 'frontend/dist'
+        if not (dist / 'index.html').is_file():
+            raise RuntimeError('Build the production UI before running browser tests')
+        with ExitStack() as cleanup:
+            cls.server = cleanup.enter_context(ThreadingHTTPServer(
+                ('127.0.0.1', 0), partial(Handler, directory=str(dist)),
+            ))
+            cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+            cls.thread.start()
+            cleanup.callback(cls.thread.join)
+            cleanup.callback(cls.server.shutdown)
+            cls.origin = 'http://127.0.0.1:' + str(cls.server.server_port)
+            cls.playwright = cleanup.enter_context(sync_playwright())
+            cls.browser = getattr(cls.playwright, browser_name).launch()
+            cleanup.callback(cls.browser.close)
+            cls.resources = cleanup.pop_all()
 
     @classmethod
     def tearDownClass(cls):
-        cls.browser.close()
-        cls.playwright.stop()
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join()
+        cls.resources.close()
 
     def setUp(self):
         self.context = self.browser.new_context(viewport={'width': 1440, 'height': 1000}, locale='en-GB', timezone_id='UTC', device_scale_factor=1)
@@ -59,9 +93,19 @@ class BrowserFixture(unittest.TestCase):
         self.password_change = False
         self.failed = False
         self.mutations = []
+        self.server.upload_chunks = []
+        self.server.attachments = {}
         self.responses = {}
         self.requests = []
+        self.context.route('**/*', self.local_requests)
         self.context.route('**/api/**', self.api)
+
+    def local_requests(self, route):
+        if route.request.url.startswith(self.origin + '/'):
+            route.continue_()
+        else:
+            self.errors.append('Unexpected external request: ' + route.request.url)
+            route.abort()
 
     def tearDown(self):
         self.context.close()
@@ -69,6 +113,8 @@ class BrowserFixture(unittest.TestCase):
 
     def api(self, route):
         request = route.request
+        if not request.url.startswith(self.origin + '/'):
+            return self.local_requests(route)
         endpoint = urlsplit(request.url).path.removeprefix('/api/')
         self.requests.append((request.method, endpoint, request.url))
         if endpoint == 'profile/training-preference' and request.method == 'PUT':
@@ -87,6 +133,11 @@ class BrowserFixture(unittest.TestCase):
                 'state':'ACTIVE','user_id':2,'fingerprint':'a'*64,'action':query.get('action',[''])[0],
                 'machines':[int(query['machine_id'][0])] if 'machine_id' in query else [100000101,100000102],
                 'networks':[10,11],'guest_changes_lost':query.get('action',[''])[0] in ('rebuild','remove'),'grades_preserved':True}})
+        if request.method == 'PUT' and UPLOAD_CHUNK.fullmatch(endpoint):
+            # Capture binary chunks on the wire. WebKit's interception metadata
+            # does not expose request bodies backed by a File or Blob.
+            self.mutations.append((endpoint, '', request.headers))
+            return route.continue_()
         if request.method in ('POST','PUT','PATCH','DELETE'):
             self.mutations.append((endpoint, request.post_data or '', request.headers))
             if endpoint == 'admin/settings/registration':

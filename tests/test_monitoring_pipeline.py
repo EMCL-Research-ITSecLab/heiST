@@ -39,13 +39,14 @@ class PipelineTests(unittest.TestCase):
 
     def test_grafana_requires_authenticated_health_and_all_expected_dashboards(self):
         client=Mock();factory=Mock(return_value=client)
+        legacy = {**self.settings('GRAFANA'), 'HEIST_GRAFANA_HOST_DASHBOARDS': '0'}
         for titles,state in [(TITLES,'ok'),(TITLES[:1],'failed')]:
             client.get.side_effect=[{'database':'ok'},[{'title':title} for title in titles]]
-            result=grafana(self.settings('GRAFANA'),client_factory=factory)
+            result=grafana(legacy,client_factory=factory)
             self.assertEqual(result[-1]['state'],state)
         client.get.side_effect=requests.exceptions.SSLError('private')
-        self.assertEqual(grafana(self.settings('GRAFANA'),client_factory=factory)[0]['state'],'failed')
-        self.assertNotIn('private',json.dumps(grafana(self.settings('GRAFANA'),client_factory=factory)))
+        self.assertEqual(grafana(legacy,client_factory=factory)[0]['state'],'failed')
+        self.assertNotIn('private',json.dumps(grafana(legacy,client_factory=factory)))
 
     def test_grafana_host_inventory_uses_managed_uids(self):
         from heist.monitoring.grafana.hosts import DASHBOARDS

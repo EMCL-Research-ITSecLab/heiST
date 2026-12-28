@@ -1,23 +1,18 @@
 """Real PostgreSQL queue ownership, stale previews and uncertain execution."""
-import os
 import unittest
 from unittest.mock import Mock,patch
 
-from tests import test_platform_administration as fixture
 from heist.platform.administration import AdminError
 from heist.platform.jobs.administrator import AdministratorQueue
 
+from tests.fixtures.administration import AdministrationFixture
+from tests.fixtures.postgres import requires_postgres
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'),'Disposable PostgreSQL required')
-class AdministratorQueueTests(unittest.TestCase):
-    setUpClass=classmethod(fixture.PlatformAdministrationTests.setUpClass.__func__)
-    tearDownClass=classmethod(fixture.PlatformAdministrationTests.tearDownClass.__func__)
-    remove_database=classmethod(fixture.PlatformAdministrationTests.remove_database.__func__)
-    sql=fixture.PlatformAdministrationTests.sql
-    release=fixture.PlatformAdministrationTests.release
 
+@requires_postgres
+class AdministratorQueueTests(AdministrationFixture, unittest.TestCase):
     def setUp(self):
-        fixture.PlatformAdministrationTests.setUp(self)
+        super().setUp()
         self.sql('DELETE FROM public.administrator_requests')
         self.queue=AdministratorQueue(self.service)
         disk=self.sql("INSERT INTO disk_files(user_id,display_name,proxmox_filename) VALUES(%s,'fixture',%s) RETURNING id",(self.user_id,self.username+'.ova'))[0][0]
@@ -98,7 +93,8 @@ class AdministratorQueueTests(unittest.TestCase):
             result=self.service.overview(self.admin)
         self.assertGreaterEqual(result['counts']['machines'],1)
         self.assertEqual(result['host']['status'],'unavailable')
-        self.assertEqual(result['training']['capture_status'],'disabled')
+        self.assertEqual(result['training']['capture_status'], 'idle')
+        self.assertEqual(result['training']['streams'], [])
         self.assertEqual(self.service.instances(self.admin,search=self.username)['instances'][0]['id'],self.instance)
         self.assertEqual(self.service.instances(self.admin,state='READY',template_id=self.template)['instances'],[])
         self.assertEqual(self.service.instances(self.admin,search='%')['instances'],[])

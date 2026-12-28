@@ -15,11 +15,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
-import re
 
 from io import StringIO
 from heist.files import write_file
-from heist.installer.paths import SCRIPT_DIR, PROJECT_ROOT, REQUIREMENTS_PATH, ENV_FILE_PATH, CREDENTIALS_MD_PATH, BOOTSTRAP_SENTINEL_ENV
+from heist.installer.paths import ENV_FILE_PATH, CREDENTIALS_MD_PATH
 
 from dotenv import dotenv_values
 from heist.environment import load_installer_env as load_dotenv
@@ -103,31 +102,32 @@ def read_key_event() -> str:
             return "other"
         return f"char:{first.lower()}"
 
+    import select
     import termios
     import tty
 
     fd = sys.stdin.fileno()
+
+    def read_escape_byte():
+        readable, _, _ = select.select([fd], [], [], 0.05)
+        return os.read(fd, 1) if readable else b""
+
     previous = termios.tcgetattr(fd)
     try:
         tty.setraw(fd)
-        first = sys.stdin.read(1)
-        if first == "\x03":
+        first = os.read(fd, 1)
+        if first in {b"", b"\x03", b"\x04"}:
             raise KeyboardInterrupt
-        if first in {"\r", "\n"}:
+        if first in {b"\r", b"\n"}:
             return "enter"
-        if first == "\x1b":
-            second = sys.stdin.read(1)
-            if second != "[":
+        if first == b"\x1b":
+            second = read_escape_byte()
+            if second not in {b"[", b"O"}:
                 return "escape"
-            third = sys.stdin.read(1)
-            if third == "A":
-                return "up"
-            if third == "B":
-                return "down"
-            return "other"
-        if first in {"\x7f", "\b"}:
+            return {b"A": "up", b"B": "down"}.get(read_escape_byte(), "other")
+        if first in {b"\x7f", b"\b"}:
             return "back"
-        return f"char:{first.lower()}"
+        return f"char:{first.decode(errors='replace').lower()}"
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
@@ -148,6 +148,7 @@ def arrow_select_menu(
     if option_details is not None and len(option_details) != len(options):
         raise ValueError("option_details must match options length.")
 
+    index = min(max(initial_index, 0), len(options) - 1)
     if not supports_arrow_navigation():
         console.print(Panel(subtitle, title=title, border_style="magenta"))
         for idx, option in enumerate(options, start=1):
@@ -159,12 +160,10 @@ def arrow_select_menu(
         choices = [str(idx) for idx in range(1, len(options) + 1)]
         if allow_back:
             choices.append("b")
-        fallback_choice = Prompt.ask("[bold cyan]Selection[/bold cyan]", choices=choices, default="1", show_choices=False).strip().lower()
+        fallback_choice = Prompt.ask("[bold cyan]Selection[/bold cyan]", choices=choices, default=str(index + 1), show_choices=False).strip().lower()
         if fallback_choice == "b":
             return None
         return int(fallback_choice) - 1
-
-    index = min(max(initial_index, 0), len(options) - 1)
 
     while True:
         clear_screen()
@@ -773,7 +772,7 @@ def load_current_values() -> dict[str, str]:
             current[name] = env_value
 
     if ENV_FILE_PATH.exists():
-        parsed = dotenv_values(ENV_FILE_PATH)
+        parsed = dotenv_values(ENV_FILE_PATH, interpolate=False)
         for name, value in parsed.items():
             if value is not None:
                 current[name] = value
@@ -898,7 +897,6 @@ def render_welcome() -> None:
     notes.add_row("[bold]Simple mode[/bold]", "Only asks for the four Proxmox values most users need to change.")
     notes.add_row("[bold]Advanced mode[/bold]", "Walks through every setup value in themed sections.")
     notes.add_row("[bold]Save only[/bold]", "Writes the resulting `.env` file so you can run the setup later.")
-    notes.add_row("[bold]Run now[/bold]", "Saves the `.env` file and then launches the existing setup scripts.")
     console.print(Panel(notes, title="What this wizard does", border_style="blue"))
 
 
@@ -1081,7 +1079,7 @@ def run_configuration_menu(initial_mode: str, current_values: dict[str, str], or
         ])
         menu_options.extend([
             "Review changed values",
-            "Save configuration and continue",
+            "Save configuration",
             "Exit without saving",
         ])
 
@@ -1118,19 +1116,15 @@ def run_configuration_menu(initial_mode: str, current_values: dict[str, str], or
                 continue
             return values, None
 
-        if action == "advanced" and mode == "simple":
+        if action == "advanced":
             mode = "advanced"
             continue
 
-        if action == "simple" and mode == "advanced":
+        if action == "simple":
             mode = "simple"
             continue
 
-        if action == "section" and index is not None:
-            edit_section_menu(visible_sections[index], values, original_values)
-            continue
-
-    raise RuntimeError("Configuration menu exited unexpectedly.")
+        edit_section_menu(visible_sections[index], values, original_values)
 
 
 def build_review_table(values: dict[str, str], changed_keys: Iterable[str]) -> Table:
@@ -1190,10 +1184,6 @@ def prompt_save_on_interrupt(values: dict[str, str], original: dict[str, str]) -
         )
     )
 
-    #if changed_count == 0:
-    #    console.print("[yellow]No unsaved changes to write.[/yellow]")
-    #    raise SystemExit(1)
-
     if Confirm.ask("Save current values to `.env` before exiting?", default=True):
         write_env_file(values)
         console.print("[green]Current values were saved.[/green]")
@@ -1220,13 +1210,20 @@ def write_env_file(values: dict[str, str]) -> None:
         env_file.write("# Generated by the heiST onboarding wizard\n")
         env_file.write(f"# Generated from: {Path(__file__).name}\n\n")
 
+        grouped_keys = set()
         for section_name, keys in sections:
+            grouped_keys.update(keys)
             env_file.write(f"# ===== {section_name} =====\n")
             for key in keys:
                 value = values.get(key, DEFAULTS.get(key, ""))
                 env_file.write(f"{key}={format_env_value(str(value))}\n")
             env_file.write("\n")
 
+        extra_keys = [key for key in values if key not in grouped_keys]
+        if extra_keys:
+            env_file.write("# ===== Additional settings =====\n")
+            for key in extra_keys:
+                env_file.write(f"{key}={format_env_value(values[key])}\n")
         write_file(ENV_FILE_PATH, env_file.getvalue())
 
     write_credentials_markdown(values)

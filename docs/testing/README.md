@@ -12,25 +12,35 @@ python3 -m venv .venv
 make test PYTHON=.venv/bin/python
 ```
 
-The runner discovers `tests/test_*.py`, including Flask routing/authentication,
-input validation, health checks, release rollback, OVA packaging and existing
-backend regressions. Imports do not create log directories or connect to
-Proxmox. Injected API services exercise real Flask requests without live VMs.
-Both `/health/live` and `/health/ready` require HTTPS and the existing
-`Authentication-Token` header. Readiness requires a successful startup-cleanup receipt and PostgreSQL
-connectivity; it does not certify the whole platform. API errors do not return exception strings.
-Malformed identifiers return HTTP 400, oversized bodies 413, failed operations
-500 and database unavailability 503. Successful existing route payloads remain
-compatible. HTTP redirects use 307 to preserve POST bodies and query strings.
+The runner discovers locally defined `unittest` cases in `tests/test_*.py`.
+Shared fixtures live under `tests/fixtures/`. PostgreSQL fixtures create a new
+database and restricted roles per test class, apply the current migration chain
+after initializing the base schema, and clean up even when fixture setup fails.
+Set `TEST_DATABASE_URL` to a disposable PostgreSQL administrator connection.
 
-Set `TEST_DATABASE_URL` to a **disposable PostgreSQL administrator connection**
-to enable the database contracts. They create separate databases and restricted
-roles, then remove them afterwards; never use production credentials.
-The Linux DHCP/host-input tests also need `dnsmasq`. The privileged network test
-has an explicit opt-in: see `HEIST_PRIVILEGED_TESTS` in its test source.
-It creates a private network namespace; never enable it on production. Missing
-opt-ins are reported as skips, not successful coverage. CI runs portable/API
-and PostgreSQL tests; privileged VM acceptance belongs on a local workstation.
+`make test` permits prerequisite skips for local development. `make test-ci`
+fails on missing prerequisites, with an exception for privileged tests the
+runner did not opt into. The full workstation gate requires the privileged
+tests too. Install `dnsmasq`, `qemu-img`, `tcpdump`, Wireshark CLI tools and
+`zstd` for the unprivileged database and system contracts. Use the private
+workstation described below for privileged tests.
+
+Add `--report` with a new output path to preserve the result counts, source
+revision and skip reasons. CI publishes these reports along with Python branch
+coverage. To collect the same coverage locally, install `coverage==7.18.0` and run:
+
+```sh
+python -m coverage erase
+python -m coverage run tools/check.py --ci
+python -m coverage combine
+python -m coverage report -m
+```
+
+The report includes Python subprocesses launched by the tests.
+Use `make coverage-goal` to check the 100% statement-and-branch target.
+
+Coverage shows which code ran. The assertions and acceptance cases record which
+behavior was verified.
 
 Run the strict workstation suite with the pinned disposable Docker PostgreSQL
 image. The report directory must be private.
@@ -47,6 +57,10 @@ The runner writes `strict_tests.json` and `strict_tests.log` in that directory.
 The maintained web application uses React and Flask. Run `make test-frontend`
 (or `make test-ui`) for strict TypeScript and transport tests, then
 `make test-ui-browser` for the production build and isolated browser fixtures.
+Install `requirements-browser.txt`, then use `python -m playwright install`
+for the matching engine. Set `HEIST_BROWSER` to `chromium`, `firefox`, or `webkit`. Run `make test-ui-database` with
+`HEIST_BROWSER_DATABASE_TESTS=1` and a disposable `TEST_DATABASE_URL` to
+exercise the real Chromium → HTTPS → Flask → PostgreSQL flow.
 See [FRONTEND.md](../development/FRONTEND.md). The PHP tree, Composer dependencies and PHPUnit
 CI job have been removed. Flask contract tests are part of `tools/check.py` and
 include disposable PostgreSQL authorization/session/grading checks.

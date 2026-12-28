@@ -136,7 +136,7 @@ inputs = ["parse_eve"]
 endpoint = "https://10.0.0.103:8443"
 database = "suricata"
 table = "dmz_eve_logs"
-compression = "gzip"
+compression = "zstd"
 
 # Authentication
 [sinks.clickhouse.auth]

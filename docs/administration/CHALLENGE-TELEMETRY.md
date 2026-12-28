@@ -35,12 +35,10 @@ attempt's recording. Deletion remains pending until storage acknowledges it.
   zstd frame. It enforces a 256 GiB quota and a 100 GiB free-space reserve.
   PostgreSQL stores the retention policy. Use it on the archive VM's dedicated local
   research directory. Its process lock is local to that filesystem.
-- `python3 -m heist.monitoring.grafana.hosts --datasource-uid UID` renders three
-  host dashboards for review. The same utility can stage the dashboards with
-  `--apply --environment FILE` using verified Grafana HTTPS. It preserves
-  unowned dashboards. After the dashboards and real panel queries are
-  verified, `HEIST_GRAFANA_HOST_DASHBOARDS=1` selects their UIDs in the
-  monitoring inventory check.
+- Grafana covers infrastructure resources, exporter and service health, and
+  storage. The native heiST interface covers challenge traffic and host
+  activity. See [Grafana infrastructure dashboards](MONITORING.md#grafana-infrastructure-dashboards)
+  for installation and verification.
 - The storage-side `python3 -m heist.monitoring.research_cleanup` command
   processes one pending removal using a dedicated, certificate-verified
   database connection. Configure it on the backup storage VM with a private

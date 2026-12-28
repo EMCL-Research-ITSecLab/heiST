@@ -7,7 +7,7 @@ import re
 import requests
 
 from heist.infrastructure.tls import PinnedCertificateAdapter
-from .grafana.hosts import DASHBOARDS
+from .grafana.hosts import DASHBOARDS, TAG
 from .health import check
 
 TITLES = ('Suricata VPN Dashboard', 'Suricata DMZ Dashboard', 'Suricata BACKEND Dashboard',
@@ -68,10 +68,14 @@ def grafana(settings, *, client_factory=HTTPS):
         health = client.get('/api/health')
         if not isinstance(health, dict) or health.get('database') != 'ok':
             raise ValueError('Grafana database is unavailable')
-        dashboards = client.get('/api/search', params={'type': 'dash-db', 'limit': 100})
+        managed = settings.get('HEIST_GRAFANA_HOST_DASHBOARDS', '1') != '0'
+        params = {'type': 'dash-db', 'limit': 100}
+        if managed:
+            params['tag'] = TAG
+        dashboards = client.get('/api/search', params=params)
         if not isinstance(dashboards, list) or len(dashboards) >= 100:
             raise ValueError('Invalid or incomplete dashboard inventory')
-        if settings.get('HEIST_GRAFANA_HOST_DASHBOARDS') == '1':
+        if managed:
             expected = {(uid, title) for uid, title, _ in DASHBOARDS}
             found = {(item.get('uid'), item.get('title')) for item in dashboards
                      if isinstance(item, dict)}

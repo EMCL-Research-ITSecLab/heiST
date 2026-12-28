@@ -9,6 +9,8 @@ import tempfile
 import time
 import unittest
 
+from tools.testing.suites import PRIVILEGED_SKIP
+
 from heist.infrastructure.network.dnsmasq_process import stop
 
 
@@ -82,7 +84,7 @@ class DNSProcessTests(unittest.TestCase):
             with self.assertRaises(ValueError):start(bad,run=run)
         run.assert_called_once()
 
-    @unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', 'Explicit native systemd test opt-in required')
+    @unittest.skipUnless(os.getenv('HEIST_PRIVILEGED_TESTS') == '1', PRIVILEGED_SKIP)
     def test_daemon_survives_parent_service_stop_and_owned_stop_still_cleans_it(self):
         import uuid
         token=uuid.uuid4().hex[:8]

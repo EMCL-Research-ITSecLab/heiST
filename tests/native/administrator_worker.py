@@ -12,7 +12,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 
-from tests import test_platform_administration as fixture
+from tests.fixtures.administration import AdministrationFixture
 from heist.platform.jobs.administrator import AdministratorQueue
 from heist.rollout import administrator_deployment
 
@@ -20,15 +20,8 @@ ROOT=Path(__file__).resolve().parents[2]
 
 
 @unittest.skipUnless(os.environ.get('TEST_DATABASE_URL') and os.geteuid()==0,'Explicit disposable PostgreSQL and local systemd root access required')
-class NativeAdministratorWorkerTests(unittest.TestCase):
-    setUpClass=classmethod(fixture.PlatformAdministrationTests.setUpClass.__func__)
-    tearDownClass=classmethod(fixture.PlatformAdministrationTests.tearDownClass.__func__)
-    remove_database=classmethod(fixture.PlatformAdministrationTests.remove_database.__func__)
-    sql=fixture.PlatformAdministrationTests.sql
-    release=fixture.PlatformAdministrationTests.release
-
+class NativeAdministratorWorkerTests(AdministrationFixture, unittest.TestCase):
     def test_real_unit_executes_once_and_recovers_interrupted_work_without_replay(self):
-        fixture.PlatformAdministrationTests.setUp(self)
         temporary=Path(self.temporary.name)
         disk=self.sql("INSERT INTO disk_files(user_id,display_name,proxmox_filename) VALUES(%s,'native-fixture','native-fixture.ova') RETURNING id",(self.user_id,))[0][0]
         template=self.sql("INSERT INTO machine_templates(challenge_template_id,name,disk_file_id,cores,ram_gb) VALUES(%s,'native-target',%s,1,1) RETURNING id",(self.template,disk))[0][0]

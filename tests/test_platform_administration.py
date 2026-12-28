@@ -1,36 +1,19 @@
 """Administrator SQL, authority, journal and recovery contracts on a disposable DB."""
 import os
-import tempfile
 import unittest
 from unittest.mock import Mock, patch
 from pathlib import Path
+from heist.api.public.repository import Repository
 from heist.platform.administration import Administration, AdminError
-from heist.platform.jobs.journal import Journal, RecoveryRequired
+from heist.platform.jobs.journal import RecoveryRequired
 from heist.security.passwords import verify_password
-from tests import test_web_database as database
-from tests import test_teardown_database as teardown_fixture
+
+from tests.fixtures.administration import AdministrationFixture
+from tests.fixtures.postgres import requires_postgres
 
 
-@unittest.skipUnless(os.environ.get('TEST_DATABASE_URL'),'Disposable PostgreSQL administrator connection required')
-class PlatformAdministrationTests(unittest.TestCase):
-    setUpClass=classmethod(database.WebDatabaseTests.setUpClass.__func__)
-    tearDownClass=classmethod(database.WebDatabaseTests.tearDownClass.__func__)
-    remove_database=classmethod(database.WebDatabaseTests.remove_database.__func__)
-    sql=teardown_fixture.TeardownDatabaseTests.sql
-
-    def setUp(self):
-        teardown_fixture.TeardownDatabaseTests.setUp(self)
-        self.sql('UPDATE users SET running_challenge=%s WHERE id=%s',(self.instance,self.user_id))
-        self.grade=self.sql('INSERT INTO completed_challenges(user_id,challenge_template_id,completed_at) VALUES (%s,%s,CURRENT_TIMESTAMP) RETURNING id',(self.user_id,self.template))[0][0]
-        self.admin=self.sql("SELECT id FROM api.create_user(%s,%s,%s,%s,'127.0.0.1')",('adm_'+self.username,'adm_'+self.username+'@example.invalid',self.old_hash,self.legacy_salt))[0][0]
-        self.sql('UPDATE users SET is_admin=TRUE WHERE id=%s',(self.admin,))
-        self.temporary=tempfile.TemporaryDirectory();self.addCleanup(self.temporary.cleanup)
-        self.journal=Journal(self.temporary.name)
-        self.stop=Mock(side_effect=self.release)
-        self.teardown=Mock(side_effect=lambda identifier,**kwargs:self.sql('DELETE FROM challenges WHERE id=%s',(identifier,)))
-        self.launch=Mock(return_value=[])
-        self.service=Administration(lambda:self.psycopg2.connect(**self.settings),self.journal,stop=self.stop,teardown=self.teardown,launch=self.launch,status=Mock(return_value='running'))
-
+@requires_postgres
+class PlatformAdministrationTests(AdministrationFixture, unittest.TestCase):
     def test_private_activity_rechecks_role_and_uses_database_machine_scope(self):
         activation = self.sql('''INSERT INTO instance_activations(challenge_id,user_id,attempt_id)
             VALUES (%s,%s,%s) RETURNING activated_at''',(self.instance,self.user_id,self.grade))[0][0]
@@ -294,7 +277,7 @@ with closing(psycopg2.connect(**json.loads(os.environ['HEIST_TEST_EXPORT_DB'])))
             app = create_app({'TESTING': True, 'WEB_SESSION_SECRET': 'a'*64,
                               'RESEARCH_CATALOG_ENABLED': True,
                               'RESEARCH_EXPORT_SSH_CONFIG': '/fixture/ssh_config'},
-                             repository_factory=lambda: database.Repository(
+                             repository_factory=lambda: Repository(
                                  lambda: self.psycopg2.connect(**self.api_settings)), clock=lambda: self.now)
             client = app.test_client()
             path = f'https://localhost/api/research/attempts/{self.grade}/export'
@@ -390,11 +373,6 @@ with closing(psycopg2.connect(**json.loads(os.environ['HEIST_TEST_EXPORT_DB'])))
             archive_fixture.receive()
             self.assertTrue(remove_one(worker, archive_fixture.archive))
         self.assertEqual(self.repo.scalar('web_request_research_deletion', self.user_id, self.grade), 'deleted')
-
-    def release(self,user,*,expected_challenge_id):
-        changed=self.sql('UPDATE users SET running_challenge=NULL WHERE id=%s AND running_challenge=%s RETURNING id',(user,expected_challenge_id))
-        if changed:self.sql("UPDATE challenges SET lifecycle_state='EXPIRED',pre_assigned_user_id=NULL WHERE id=%s",(expected_challenge_id,))
-        return bool(changed)
 
     def test_native_operation_reconciliation_checks_role_state_and_receipt(self):
         operation='d'*32

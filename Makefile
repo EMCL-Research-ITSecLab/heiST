@@ -1,5 +1,5 @@
 PYTHON ?= python3
-.PHONY: help test test-ci coverage-goal test-frontend check
+.PHONY: help test test-ci coverage-goal test-frontend check docs
 help:
 	@echo 'make test: portable Python/API tests; TEST_DATABASE_URL enables PostgreSQL regressions'
 	@echo 'make coverage-goal: run the CI suite and require 100% Python coverage'
@@ -7,6 +7,7 @@ help:
 	@echo 'make test-ui-browser: build and run browser regression tests'
 	@echo 'make test-ui-database: build and run the real HTTPS/Flask/PostgreSQL browser tests'
 	@echo 'Local OVA runner: docs/testing/LOCAL-APPLIANCE.md; update workflow: docs/administration/UPDATES.md'
+	@echo 'make docs: build the documentation into build/docs'
 test:
 	$(PYTHON) tools/check.py
 test-ci:
@@ -29,3 +30,6 @@ test-ui-browser: build-ui
 	$(PYTHON) tools/check.py --suite browser --fail-on-skip
 test-ui-database: build-ui
 	$(PYTHON) tools/check.py --suite browser-database --fail-on-skip
+
+docs:
+	$(PYTHON) -m sphinx -W --keep-going -b html docs build/docs

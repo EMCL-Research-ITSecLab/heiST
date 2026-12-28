@@ -33,11 +33,8 @@
   <p align="center">
     All-in-one security training platform for everyone, everywhere. Keep control over your training environment, learn
     by doing, and have fun while doing it. <br />
-    <!-- TODO: ADD DOCUMENTATION
-    <br />
-    <a href=""><strong>Explore the docs »</strong></a>
-    <br /> -->
-    <br />
+    <a href="docs/README.md"><strong>Explore the documentation</strong></a>
+    ·
     <a href="https://github.com/EMCL-Research-ITSecLab/heiST/issues/new?template=bug_report.md">Report Bug</a>
     ·
     <a href="https://github.com/EMCL-Research-ITSecLab/heiST/issues/new?template=feature_request.md">Request Feature</a>

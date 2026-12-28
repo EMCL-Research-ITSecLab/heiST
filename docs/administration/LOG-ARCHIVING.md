@@ -105,7 +105,7 @@ upstream log production is healthy.
 
 The backend can read one source receipt over a dedicated read-only SSH connection:
 
-```dotenv
+```ini
 HEIST_ARCHIVE_STATUS_HOST=heist-archive-status
 HEIST_ARCHIVE_STATUS_USER=heist-archive
 HEIST_ARCHIVE_STATUS_FILE=/var/lib/heist-archive/files/web/status.json

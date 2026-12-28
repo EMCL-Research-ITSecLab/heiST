@@ -5,6 +5,8 @@ remain gated; see the current [acceptance status](validation/rollouts.md).
 
 | Task | Guide |
 |---|---|
+| Sign in, join the VPN and launch a lab | [Student guide](student/getting-started.md) |
+| Prepare installer settings or review an installation draft | [Installation and configuration](administration/INSTALLATION.md) |
 | Manage users, exercises and running instances | [Administrator guide](administration/README.md) |
 | Plan an update or recover an interrupted rollout | [Updates and recovery](administration/UPDATES.md) |
 | Configure the separate archive VM | [Log archiving](administration/LOG-ARCHIVING.md) |
@@ -16,6 +18,7 @@ remain gated; see the current [acceptance status](validation/rollouts.md).
 | Review all UI pages and regenerate screenshots | [UI verification](testing/UI-VERIFICATION.md) · [Screenshot gallery](../assets/screenshots/README.md) |
 | Maintain the application | [Development guide](development/README.md) · [Architecture](development/ARCHITECTURE.md) |
 | Work on the frontend or browser API | [Frontend](development/FRONTEND.md) · [API contracts](development/WEB-API.md) |
+| Preview the documentation site or connect Read the Docs | [Documentation build and publishing](development/DOCUMENTATION.md) |
 | Convert or build exercise images | [Operator tools](operator-tools/README.md) |
 
 `validation/` records dated fixture results, including failures and recovery. It is

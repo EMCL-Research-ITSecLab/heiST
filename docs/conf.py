@@ -18,9 +18,13 @@ myst_fence_as_directive = ["mermaid"]
 html_theme = "sphinx_book_theme"
 html_title = "heiST documentation"
 html_baseurl = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
-html_logo = "../frontend/public/assets/logo/icon_dark.svg"
-html_favicon = html_logo
+logo_assets = "../frontend/public/assets/logo"
+html_favicon = f"{logo_assets}/icon_dark.svg"
 html_theme_options = {
+    "logo": {
+        "image_light": f"{logo_assets}/icon_light.svg",
+        "image_dark": f"{logo_assets}/icon_dark.svg",
+    },
     "repository_url": "https://github.com/EMCL-Research-ITSecLab/heiST",
     "repository_branch": os.environ.get("READTHEDOCS_GIT_IDENTIFIER", "dev"),
     "path_to_docs": "docs",

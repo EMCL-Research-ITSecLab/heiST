@@ -3,7 +3,7 @@ import { TableFilterInput, TableFilterSelect } from '../../components/TableFilte
 import { Button } from '@/components/ui/button';
 import { Pager } from '../../components/ui.tsx';
 import { useI18n } from '../../lib/i18n.tsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, Card, Confirm, Empty, Field, Notice, ResourceState } from '../../components/ui.tsx';
 import { Link } from '../../lib/router.tsx';
 import { request } from '../../lib/api.ts';
@@ -27,7 +27,16 @@ export function AccountAccessEditor() {
   const { t } = useI18n();
   const session = useSession();
   const [search, setSearch] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
+  useEffect(() => {
+    if (search === searchTerm) return;
+    const timer = window.setTimeout(() => {
+      setSearchTerm(search);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search, searchTerm]);
   const [role, setRole] = useState('all');
   const [sort, setSort] = useState<{ key: UserSort; descending: boolean }>({
     key: 'user',
@@ -39,7 +48,7 @@ export function AccountAccessEditor() {
   const resource = useResource(
     '/api/admin/users?' +
       new URLSearchParams({
-        search,
+        search: searchTerm,
         page: String(page),
         role,
         sort: sort.key,
@@ -86,40 +95,37 @@ export function AccountAccessEditor() {
   return (
     <>
       <Notice error={action.error} message={action.message} />
-      <ResourceState {...resource}>
-        <Card
-          title={t('overview.accounts')}
-          action={
-            <Button variant="outline" size="sm" onClick={resource.reload}>
-              {t('common.actions.refresh')}
-            </Button>
-          }
-        >
-          <div className="filter-bar">
-            <TableFilterInput
-              label={t('users.findAUser')}
-              value={search}
-              maxLength={100}
-              placeholder={t('users.usernameOrEmail')}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-            />
-            <TableFilterSelect
-              label={t('common.labels.role')}
-              value={role}
-              options={[
-                ['all', t('common.all')],
-                ['admin', t('audit.administrator')],
-                ['student', t('authoring.student')],
-              ]}
-              onChange={(event) => {
-                setRole(event.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
+      <Card
+        title={t('overview.accounts')}
+        action={
+          <Button variant="outline" size="sm" onClick={resource.reload}>
+            {t('common.actions.refresh')}
+          </Button>
+        }
+      >
+        <div className="filter-bar">
+          <TableFilterInput
+            label={t('users.findAUser')}
+            value={search}
+            maxLength={100}
+            placeholder={t('users.usernameOrEmail')}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <TableFilterSelect
+            label={t('common.labels.role')}
+            value={role}
+            options={[
+              ['all', t('common.all')],
+              ['admin', t('audit.administrator')],
+              ['student', t('authoring.student')],
+            ]}
+            onChange={(event) => {
+              setRole(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <ResourceState {...resource}>
           {rows(data.users).length ? (
             <Grid
               aria-label={t('overview.accounts')}
@@ -240,8 +246,8 @@ export function AccountAccessEditor() {
             previousLabel={t('common.pagination.previous')}
             nextLabel={t('common.pagination.next')}
           />
-        </Card>
-      </ResourceState>
+        </ResourceState>
+      </Card>
       {selected && (
         <Confirm
           title={

@@ -7,6 +7,87 @@ from tests.browser.showcase_data import responses
 
 
 class ManagementBrowserTests(BrowserFixture):
+    def test_server_table_filters_keep_focus_and_caret_across_loading_and_errors(self):
+        for path, endpoint, label in (
+            ('/settings/access', 'admin/users', 'Find a user'),
+            ('/manage-instances', 'admin/instances', 'Find an instance'),
+        ):
+            with self.subTest(path=path):
+                def results(route):
+                    from urllib.parse import parse_qs, urlsplit
+                    term = parse_qs(urlsplit(route.request.url).query).get('search', [''])[0]
+                    if term == 'stu':
+                        route.fulfill(status=503, json={'success':False, 'message':'Fixture search unavailable'})
+                    else:
+                        route.fulfill(json=self.responses[endpoint])
+
+                intercept = '**/api/' + endpoint + '?**'
+                self.page.route(intercept, results)
+                self.settled(path)
+                field = self.page.get_by_role('searchbox', name=label)
+                field.focus()
+                self.page.keyboard.type('stu')
+                self.page.get_by_text('Fixture search unavailable', exact=True).wait_for()
+                self.assertTrue(field.evaluate('(input) => document.activeElement === input'))
+                self.page.keyboard.type('dent01')
+                self.page.wait_for_function(
+                    """endpoint => performance.getEntriesByType('resource').some(
+                        entry => entry.name.includes(endpoint) && entry.name.includes('search=student01'))""",
+                    arg=endpoint,
+                )
+                self.assertEqual(field.input_value(), 'student01')
+                field.press('Home')
+                self.page.keyboard.type('x')
+                self.page.wait_for_function(
+                    """endpoint => performance.getEntriesByType('resource').some(
+                        entry => entry.name.includes(endpoint) && entry.name.includes('search=xstudent01'))""",
+                    arg=endpoint,
+                )
+                self.assertTrue(field.evaluate('(input) => document.activeElement === input'))
+                self.assertEqual(field.input_value(), 'xstudent01')
+                self.page.unroute(intercept, results)
+
+    def test_installation_settings_search_and_save_a_write_only_credential(self):
+        endpoint = 'admin/settings/installation'
+        sections = [{
+            'id':'1', 'title':'Control plane', 'fields':[
+                {'name':'PROXMOX_HOST', 'label':'Proxmox host', 'description':'Management address',
+                 'kind':'hostname', 'secret':False, 'pending':False, 'source':'installer', 'value':'before.example'},
+                {'name':'PROXMOX_PASSWORD', 'label':'Proxmox password', 'description':'Management credential',
+                 'kind':'secret', 'secret':True, 'pending':False, 'source':'installer', 'configured':True},
+            ],
+        }, {'id':'2','title':'Database','fields':[
+            {'name':'DATABASE_PORT', 'label':'Database port', 'description':'Listen port',
+             'kind':'port', 'secret':False, 'pending':False, 'source':'default', 'value':'5432'},
+        ]}]
+        current = {'success':True, 'data':{'revision':0,'sections':sections}}
+        self.responses[endpoint] = current
+        sent = []
+
+        def fixture(route):
+            if route.request.method == 'PUT':
+                sent.append(json.loads(route.request.post_data))
+                current['data']['revision'] = 1
+                sections[0]['fields'][1].update(pending=True, source='draft')
+                current['message'] = 'Changes saved.'
+            route.fulfill(json=current)
+
+        self.page.route('**/api/' + endpoint, fixture)
+        self.settled('/settings/installation')
+        search = self.page.get_by_role('searchbox', name='Find an installation setting')
+        search.fill('credential')
+        self.assertEqual(self.page.get_by_label('Database port').count(), 0)
+        password = self.page.get_by_label('Proxmox password', exact=True)
+        self.assertEqual(password.input_value(), '')
+        password.fill('fixture credential')
+        self.page.get_by_role('button', name='Save installation draft').click()
+        self.page.get_by_text('Saved in draft', exact=True).wait_for()
+        self.assertEqual(sent, [{'revision':0, 'changes':{'PROXMOX_PASSWORD':'fixture credential'}}])
+        self.assertEqual(password.input_value(), '')
+        self.role = 'student'
+        self.settled('/settings/installation')
+        self.page.get_by_role('heading', name='Administrator access required').wait_for()
+
     def test_research_collection_switches_confirm_each_stream_independently(self):
         self.settled('/settings/research')
         packets = self.page.get_by_role('switch', name='Network packets')

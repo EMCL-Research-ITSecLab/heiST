@@ -37,6 +37,30 @@ def blueprint(factory):
         if not isinstance(value,str) or not re.fullmatch('[a-f0-9]{64}',value):raise AdminError('Review the action before confirming',400)
         return value
 
+    @routes.route('/admin/settings/installation', methods=['GET', 'PUT'])
+    def installer_settings():
+        from heist.installer.settings_draft import DraftConflict, DraftValidation, InstallerDraft
+
+        def manage(service, data):
+            actor = identifier(data.get('actor_id'))
+            draft = InstallerDraft(current_app.config['INSTALLER_SETTINGS_SOURCE'],
+                                   current_app.config['INSTALLER_SETTINGS_DRAFT'])
+            with service.database(actor) as db:
+                if request.method == 'GET':
+                    return draft.describe()
+                with db.cursor() as cursor:
+                    cursor.execute('SELECT is_admin FROM public.users WHERE id=%s FOR SHARE', (actor,))
+                    if cursor.fetchone() != (True,):
+                        raise AdminError('Administrator access required', 403)
+                try:
+                    return draft.save(actor, data.get('revision'), data.get('changes'))
+                except DraftConflict as error:
+                    raise AdminError(str(error), 409) from None
+                except DraftValidation as error:
+                    raise AdminError(str(error), 400) from None
+
+        return run(manage)
+
     @routes.get('/admin/overview')
     def overview():return run(lambda service,data:service.overview(identifier(data.get('actor_id'))))
 

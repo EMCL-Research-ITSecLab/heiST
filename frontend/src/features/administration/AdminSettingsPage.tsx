@@ -9,6 +9,7 @@ import { useI18n } from '../../lib/i18n';
 import { Link, useRouter } from '../../lib/router';
 import { useAction, useResource, useSession } from '../../lib/state';
 import { useTableView } from '../../lib/useTableView';
+import { InstallationSettings } from './InstallationSettings';
 import { PoolEditor } from './PoolEditor';
 import { CollectionEditor, GrantEditor, RetentionEditor } from './ResearchAttemptsPage';
 import { AccountAccessEditor } from './UserManagementPage';
@@ -24,6 +25,11 @@ const sections = [
     path: '/settings/pools',
     title: 'settings.poolPolicies',
     description: 'settings.poolsDescription',
+  },
+  {
+    path: '/settings/installation',
+    title: 'settings.installation',
+    description: 'settings.installationDescription',
   },
   {
     path: '/settings/platform',
@@ -102,6 +108,7 @@ export function AdminSettingsPage() {
       {path === '/settings/pools' &&
         (pool ? <PoolEditor identifier={exercise} /> : <PoolPolicies />)}
       {path === '/settings/platform' && <RegistrationSettings />}
+      {path === '/settings/installation' && <InstallationSettings />}
     </>
   );
 }

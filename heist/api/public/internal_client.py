@@ -2,6 +2,7 @@
 from urllib.parse import urlsplit
 from pathlib import Path
 import json
+import hashlib
 import re
 import os
 from heist.security.tls import server_name as tls_name
@@ -18,6 +19,8 @@ OPERATIONS = {
     'admin_overview':('GET','/admin/overview',15),
     'admin_audit':('GET','/admin/audit',15),
     'admin_maintenance':('GET','/admin/maintenance',15),
+    'admin_installer_settings':('GET','/admin/settings/installation',15),
+    'admin_installer_settings_save':('PUT','/admin/settings/installation',15),
     'admin_pool_change':('POST','/admin/pools/manage',15),
     'admin_job_history':('GET','/admin/jobs/history',15),
     'admin_job_cancel':('POST','/admin/jobs/cancel',15),
@@ -93,7 +96,7 @@ class InternalClient:
         if operation not in OPERATIONS:
             raise ValueError('Unsupported platform operation')
         method, endpoint, timeout = OPERATIONS[operation]
-        fingerprint = json.dumps([operation, payload], sort_keys=True)
+        fingerprint = hashlib.sha256(json.dumps([operation, payload], sort_keys=True).encode()).hexdigest()
         operation_id = self.operation_ids.setdefault(fingerprint, uuid.uuid4().hex)
         try:
             response = self.session.request(method, self.origin+endpoint, json=payload,

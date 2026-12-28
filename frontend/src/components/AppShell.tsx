@@ -47,8 +47,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [dark]);
   useEffect(() => {
     setOpen(false);
-    document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [router.location]);
+  useEffect(() => {
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [path]);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && menu.current?.getAttribute('aria-expanded') === 'true') {

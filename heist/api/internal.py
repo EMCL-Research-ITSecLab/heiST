@@ -21,6 +21,10 @@ def create_app(config=None, services=None):
                               ARTIFACT_LIBRARY_DIRECTORY=os.getenv('HEIST_ARTIFACT_LIBRARY', '/var/lib/vz/import'),
                               NORMALIZED_IMAGE_DIRECTORY=os.getenv('HEIST_NORMALIZED_IMAGES', '/var/lib/heist/normalized-images'),
                               MAX_CONTENT_LENGTH=4*1024**2, MAINTENANCE_FILE=os.getenv('HEIST_MAINTENANCE_FILE', '/run/heist-maintenance'))
+    from heist.environment import environment_file
+    from heist.installer.settings_draft import draft_directory
+    application.config.update(INSTALLER_SETTINGS_SOURCE=environment_file('installer'),
+                              INSTALLER_SETTINGS_DRAFT=draft_directory())
     application.config.update(config or {})
     services = services or {}
 

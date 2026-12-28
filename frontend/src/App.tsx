@@ -126,6 +126,7 @@ export const routes = [
   ['/settings/research', 'admin'],
   ['/settings/pools', 'admin'],
   ['/settings/platform', 'admin'],
+  ['/settings/installation', 'admin'],
   ['/manage-users', 'admin'],
   ['/manage-instances', 'admin'],
   ['/manage-instances/:id', 'admin'],
@@ -264,6 +265,7 @@ function RouteContent() {
     case '/settings/research':
     case '/settings/pools':
     case '/settings/platform':
+    case '/settings/installation':
       return <AdminSettings />;
     case '/manage-instances': {
       const instance = query.get('instance');

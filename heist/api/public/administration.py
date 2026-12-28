@@ -74,6 +74,18 @@ def registration_policy():
                                       'legal': legal_settings(current_app.config)}}
 
 
+@blueprint.route('/admin/settings/installation', methods=['GET', 'PUT'])
+def installer_settings():
+    actor = require_admin()
+    if request.method == 'GET':
+        return internal().request('admin_installer_settings', {'actor_id': actor['id']})
+    rate_limit('installer-settings-save', str(actor['id']), 20)
+    data = body()
+    return internal().request('admin_installer_settings_save', {
+        'actor_id': actor['id'], 'revision': data.get('revision'), 'changes': data.get('changes'),
+    })
+
+
 @blueprint.get('/admin/operations')
 def operations():
     user = require_admin()

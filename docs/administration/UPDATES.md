@@ -315,3 +315,21 @@ The corrective release serializes network-reload lock acquisition with a bounded
 wait. It submits each native task once, removes whole-provisioning automatic
 replays and uses ownership-checked, resumable teardown for failed provisioning.
 Uncertain native outcomes remain available for administrator reconciliation.
+
+## Review installer settings from the administrator UI
+
+**Settings → Installation** uses the installer wizard's field definitions. Saving
+creates a revisioned draft on the platform host. Existing credentials stay
+write-only in the UI. **Use installer value** removes a saved draft override.
+
+An operator can export the latest draft to a new private file on the platform
+host and review it alongside the current installer configuration.
+
+```sh
+python3 -m heist.installer.settings_draft --output /root/installer-review.env
+```
+
+The draft changes installation inputs. Apply reviewed changes through the
+deployment or service-specific configuration procedure. An installer value for
+a database host, bridge, port, or credential can require coordinated changes on
+several machines.

@@ -78,6 +78,19 @@ class UiAssetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changed locally'):
                 install_bundle(payload, root, COMMIT)
 
+    def test_dashboard_webp_is_packaged_and_verified_as_a_static_image(self):
+        image = 'assets/images/dashboard-lab.webp'
+        source = Path(__file__).resolve().parents[1] / 'frontend/public' / image
+        data = source.read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            install_bundle(bundle(standalone=True, static={image: data}), root, COMMIT)
+            self.assertEqual(verify_installation(root, COMMIT)['assets'][image], digest(data))
+            self.assertEqual((root / image).read_bytes(), data)
+        for unexpected in ('assets/avatars/image.webp', 'assets/images/subdir/image.webp'):
+            with self.subTest(path=unexpected), self.assertRaisesRegex(ValueError, 'Unsafe frontend asset path'):
+                inspect_bundle(bundle(standalone=True, static={unexpected: data}), COMMIT)
+
     def test_exact_source_installs_and_owned_old_assets_are_removed(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -1,6 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="frontend/public/assets/logo/logo_dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="frontend/public/assets/logo/logo_light.svg" />
     <img src="frontend/public/assets/logo/logo_light.svg" alt="heiST" width="270" />
   </picture>
 </p>
